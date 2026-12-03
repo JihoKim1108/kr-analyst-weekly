@@ -30,14 +30,17 @@ jobs:
           cache: pip
       - name: Install
         run: |
-          pip install .
+          pip install -e .
           npm install -g @anthropic-ai/claude-code  # 구독 플랜 백엔드(claude -p)
       - name: Doctor
         id: doctor
         run: |
           set +e
-          python -m kraw doctor --out doctor_report.md
-          echo "code=$?" >> "$GITHUB_OUTPUT"
+          python -m kraw doctor --out doctor_report.md > doctor.log 2>&1
+          code=$?
+          cat doctor.log
+          [ -s doctor_report.md ] || { echo "doctor 실행 자체가 실패했다:"; echo; echo '```'; tail -40 doctor.log; echo '```'; } > doctor_report.md
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           exit 0
       - name: Report as issue
         env:

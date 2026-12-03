@@ -1,7 +1,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#5d6670,#9aa6ab);--rule:light-dark(#d9dde0,#26363a);--soft:light-dark(#f3f6f6,#132024);--acc:light-dark(#0b5d63,#5fc3c9);--up:light-dark(#c8302c,#ff6b63);--dn:light-dark(#1f5fbf,#6ea4ff);--warn:light-dark(#8a5a00,#f0bf5a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
 .band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
 .wrap{max-width:1040px;margin:0 auto}
 .fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -27,7 +27,7 @@ p{margin:0 0 14px;max-width:68ch}
 .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
 .nav{display:flex;gap:18px;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:14px;white-space:nowrap;background:var(--bg)}
 .nav a{color:var(--ink);text-decoration:none;flex:none}.nav a:hover{color:var(--acc)}
-@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+.nav{position:sticky;top:0;z-index:5}
 section+section{border-top:1px solid var(--rule)}
 table{border-collapse:collapse;width:100%;font-size:14.5px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
@@ -79,3 +79,34 @@ footer{font-size:13px;color:var(--mute)}footer p{max-width:none}
 .missing{color:var(--mute)}
 .sec-body h3{font-size:17px;margin:26px 0 6px}
 .btn[disabled]{opacity:.4;cursor:not-allowed}
+/* 사이트 간 공통 내비게이션 — jihokim1108.github.io · us-market-council · kr-analyst-weekly 세 저장소에 같은 코드 */
+.xnav{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:0 max(5vw,16px);background:#0b1013;color:#b9c3c7;font:500 13.5px/1.2 "Noto Sans KR",system-ui,-apple-system,sans-serif;border-bottom:1px solid #1f2a2e;color-scheme:dark;letter-spacing:0;word-break:keep-all}
+.xnav a{color:inherit;text-decoration:none}
+.xnav-home{font-weight:700;color:#fff;white-space:nowrap}
+.xnav-links{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.xnav-links::-webkit-scrollbar{display:none}
+.xnav-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;white-space:nowrap;border-bottom:2px solid transparent;border-top:2px solid transparent}
+.xnav-links a:hover{color:#fff}
+.xnav-links a[aria-current]{color:#fff;border-bottom-color:var(--xc)}
+.xnav a:focus-visible{outline:2px solid #5fc3c9;outline-offset:-2px}
+.xnav-links a[data-s=home]{--xc:#e6eaeb}.xnav-links a[data-s=us]{--xc:#7fa9e6}.xnav-links a[data-s=kr]{--xc:#5fc3c9}
+@media(max-width:520px){.xnav{padding:0 8px}.xnav-home{display:none}.xnav-links{flex:1;justify-content:space-around}}
+@media print{.xnav{display:none}}
+/* 반응형 보강 */
+.mt td:first-child{white-space:normal}
+.hm th:first-child,.hm td:first-child{position:sticky;left:0;background:var(--bg);z-index:1}
+@media(max-width:600px){
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+ .kpi{padding:12px 0}
+ .kpi b{font-size:22px}
+ .mt th:nth-child(4),.mt td:nth-child(4){display:none}
+ .mt th,.mt td{padding:7px 6px}
+ .mt td:first-child{padding-left:0}
+ .hm th,.hm td{padding:7px 8px}
+ .seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*max(5vw,16px));padding-inline:max(5vw,16px);padding-block:2px}
+ .seg::-webkit-scrollbar{display:none}
+ .seg .btn{flex:none}
+ .ctl{display:block}.ctl>span{display:block;margin-bottom:6px}
+ .nav{gap:14px;padding-block:10px}
+ .meta{gap:4px 14px;font-size:13px}
+}

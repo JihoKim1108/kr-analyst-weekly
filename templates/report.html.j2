@@ -10,6 +10,7 @@
 {{ css|safe }}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
+<nav class="xnav" aria-label="리서치 사이트"><a class="xnav-home" href="https://jihokim1108.github.io/">주간 시장 리서치</a><span class="xnav-links"><a data-s="home" href="https://jihokim1108.github.io/">홈</a><a data-s="us" href="https://jihokim1108.github.io/us-market-council/">미국 위원회</a><a data-s="kr" href="https://jihokim1108.github.io/kr-analyst-weekly/" aria-current="true">한국 증시</a></span></nav>
 {% if meta.mock_data or meta.mock_llm %}<div class="sample">{% if meta.mock_data %}모의 데이터 — 파이프라인 점검용 합성 수치이며 실제 지표가 아닙니다.{% endif %}{% if meta.mock_llm %} 본문은 모의 LLM이 기계적으로 생성했습니다.{% endif %}</div>{% endif %}
 
 <header class="band mast"><div class="wrap">
@@ -47,7 +48,7 @@
   <h2>{{ sec.macro.title }}</h2>
   {% if warn.macro %}<p class="vwarn">검증 경고 {{ warn.macro|length }}건 — 아래 본문 일부가 Fact Sheet와 대조되지 않았다.</p>{% endif %}
   <div class="sec-body">{{ sec.macro.html|safe }}</div>
-  <div class="scroll"><table class="stack"><thead><tr><th>지표</th><th>최신</th><th>직전</th><th>기준</th><th>근거</th></tr></thead><tbody>
+  <div class="scroll"><table class="mt"><thead><tr><th>지표</th><th>최신</th><th>직전</th><th>기준</th><th>근거</th></tr></thead><tbody>
   {% for m in macro %}<tr{% if m.now == '결측' %} class="missing"{% endif %}><td>{{ m.label }}</td><td>{{ m.now }}</td><td>{{ m.prev }}</td><td>{{ m.basis }}</td><td><sup class="f" data-f="{{ m.fid }}">{{ m.fid }}</sup></td></tr>
   {% endfor %}</tbody></table></div>
 </div></section>

@@ -51,11 +51,11 @@ python -m kraw run --week auto  # 실제 실행 (데이터 키 + Claude 구독 �
 python -m kraw run --mock-llm   # 실제 데이터 + 모의 LLM
 python -m kraw doctor           # 키·엔드포인트·코드·업종명 점검 (키 없어도 무엇이 없는지 출력)
 python -m kraw sectors          # KRX 응답의 업종명 전체를 config/krx_index_names.yaml로 저장하고 대조
-python -m kraw render           # reports/ 로 사이트만 다시 생성
+python -m kraw render [--explorer] # reports/ 로 사이트만 다시 생성(--explorer: ECOS·관세청만 다시 받아 탐색기 포함)
 pytest -q                       # 네트워크 없이 통과
 ```
 
-GitHub Actions: `weekly.yml`(토 09:00 KST + 수동), `doctor.yml`(매월 1일 + 수동, 결과를 Issue로), `ci.yml`(push마다 테스트 + dry-run).
+GitHub Actions: `weekly.yml`(토 09:00 KST + 수동, 수동 실행 시 `mode=site_only`로 디자인 변경만 재배포), `doctor.yml`(매월 1일 + 수동, 결과를 Issue로), `ci.yml`(push마다 테스트 + dry-run).
 
 ## 데이터 소스와 검증 상태 (2026-12-03 기준)
 

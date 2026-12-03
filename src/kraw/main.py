@@ -51,11 +51,10 @@ def previous(week: str, reports_dir: Path = REPORTS) -> tuple[FactSheet | None, 
 
 
 # ───────────────────────── fetch ─────────────────────────
-def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path = REPORTS, log=print) -> compute.Inputs:
+def fetch_public(inp: compute.Inputs, log=print) -> None:
+    """ECOS·관세청(탐색기와 매크로 Fact의 원천). KRX·DART는 받지 않는다."""
     env = os.environ.get
-    week = week_of(dd)
-    prev_fs, prev_th = previous(week, reports_dir)
-    inp = compute.Inputs(series_cfg, sectors_cfg, dd, week, prev=prev_fs, prev_thesis=prev_th)
+    series_cfg, sectors_cfg, dd = inp.series_cfg, inp.sectors_cfg, inp.data_date
     start = date(int(series_cfg["start"][:4]) - 1, 1, 1)
     for c in series_cfg["series"]:
         if c["source"] == "ecos":
@@ -68,6 +67,14 @@ def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path =
         inp.customs[h] = r = customs.fetch(env("DATA_GO_KR_KEY", ""), h, start, dd)
         if not r.ok:
             log(f"  관세청 {h}: {r.error}")
+
+
+def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path = REPORTS, log=print) -> compute.Inputs:
+    env = os.environ.get
+    week = week_of(dd)
+    prev_fs, prev_th = previous(week, reports_dir)
+    inp = compute.Inputs(series_cfg, sectors_cfg, dd, week, prev=prev_fs, prev_thesis=prev_th)
+    fetch_public(inp, log)
     weeks = [dd - timedelta(weeks=i) for i in range(report_cfg["history_weeks"] + 1)]
     ytd = [date(dd.year - 1, 12, 31)]
     inp.krx_idx = krx.fetch_panel(env("KRX_API_KEY", ""), weeks + ytd, "index")
@@ -286,8 +293,9 @@ def main(argv=None) -> int:
     d = sub.add_parser("doctor")
     d.add_argument("--out")
     sub.add_parser("sectors")
-    r = sub.add_parser("render", help="reports/에서 사이트만 다시 생성(탐색기 제외)")
+    r = sub.add_parser("render", help="reports/에서 사이트만 다시 생성")
     r.add_argument("--site")
+    r.add_argument("--explorer", action="store_true", help="ECOS·관세청을 다시 받아 지표 탐색기도 생성(LLM·KRX 호출 없음)")
     a = ap.parse_args(argv)
     if a.cmd == "run":
         a.fake_api = False
@@ -298,8 +306,18 @@ def main(argv=None) -> int:
         return doctor(a)
     if a.cmd == "sectors":
         return sectors(a)
-    _, _, report_cfg = load_cfg()
-    render.build_site(REPORTS, Path(a.site) if a.site else SITE, None, report_cfg)
+    series_cfg, sectors_cfg, report_cfg = load_cfg()
+    explorer = None
+    if a.explorer:  # 최신 보고서의 데이터 기준일로 탐색기만 다시 만든다
+        weeks = sorted(p for p in REPORTS.glob("*-W*") if (p / "meta.json").exists())
+        if weeks:
+            dd = date.fromisoformat(json.loads((weeks[-1] / "meta.json").read_text(encoding="utf-8"))["data_date"])
+            inp = compute.Inputs(series_cfg, sectors_cfg, dd, weeks[-1].name)
+            fetch_public(inp)
+            monthly, _, err = compute.build_series(inp)
+            explorer = compute.explorer_json(inp, monthly, err)
+    render.build_site(REPORTS, Path(a.site) if a.site else SITE, explorer, report_cfg)
+    print(f"[kraw] 사이트 생성 → {Path(a.site) if a.site else SITE}{' (탐색기 포함)' if explorer else ''}")
     return 0
 
 

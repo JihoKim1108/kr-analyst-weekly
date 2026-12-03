@@ -9,6 +9,11 @@ on:
         description: "데이터 기준일 YYYY-MM-DD (비우면 실행일 직전 평일)"
         required: false
         default: ""
+      mode:
+        description: "full = 보고서 생성, site_only = 커밋된 보고서로 사이트만 다시 배포(LLM·KRX 호출 없음)"
+        type: choice
+        options: [full, site_only]
+        default: full
 
 permissions:
   contents: write
@@ -34,6 +39,7 @@ jobs:
       WRITER_MODEL: ${{ vars.WRITER_MODEL }}
       CRITIC_MODEL: ${{ vars.CRITIC_MODEL }}
       INPUT_DATE: ${{ github.event.inputs.date }}
+      MODE: ${{ github.event.inputs.mode || 'full' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,8 +50,12 @@ jobs:
         run: |
           pip install -e .
           npm install -g @anthropic-ai/claude-code  # 구독 플랜 백엔드(claude -p)
+      - name: Rebuild site only
+        if: env.MODE == 'site_only'
+        run: python -m kraw render --explorer
       - name: Run pipeline
         id: run
+        if: env.MODE != 'site_only'
         run: |
           set +e
           if [ -n "$INPUT_DATE" ]; then
@@ -59,6 +69,7 @@ jobs:
           echo "week=$week" >> "$GITHUB_OUTPUT"
           exit 0
       - name: Commit derived reports only
+        if: env.MODE != 'site_only'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -68,6 +79,7 @@ jobs:
             git push
           fi
       - name: Open issue on failure or verify warning
+        if: env.MODE != 'site_only'
         env:
           GH_TOKEN: ${{ github.token }}
           WEEK: ${{ steps.run.outputs.week }}

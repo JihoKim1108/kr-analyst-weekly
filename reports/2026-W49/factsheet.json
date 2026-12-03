@@ -421,6 +421,25 @@
    }
   },
   {
+   "id": "S19",
+   "label": "전기전자 업종 주간 수익률",
+   "value": 19.0,
+   "unit": "%",
+   "as_of": "2026-12-02",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -8.8,
+    "3m": -21.0,
+    "ytd": 65.6,
+    "rel_1w": 5.1,
+    "z": -0.99,
+    "pos52": 0.35
+   }
+  },
+  {
    "id": "S20",
    "label": "의료·정밀기기 업종 주간 수익률",
    "value": 15.3,
@@ -668,9 +687,28 @@
    }
   },
   {
+   "id": "S33",
+   "label": "부동산 업종 주간 수익률",
+   "value": -0.6,
+   "unit": "%",
+   "as_of": "2026-12-02",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -7.2,
+    "3m": -16.2,
+    "ytd": -23.4,
+    "rel_1w": -14.5,
+    "z": 0.09,
+    "pos52": 0.0
+   }
+  },
+  {
    "id": "S02",
    "label": "코스피 상회 업종 수(주간)",
-   "value": 4,
+   "value": 5,
    "unit": "개",
    "as_of": "2026-12-02",
    "source": "KRX 가공",
@@ -678,7 +716,7 @@
    "released_this_week": false,
    "digits": 0,
    "context": {
-    "total": 21
+    "total": 23
    }
   },
   {
@@ -695,8 +733,8 @@
   },
   {
    "id": "S04",
-   "label": "상대강도 변화 z-score 최저: 통신",
-   "value": -0.3,
+   "label": "상대강도 변화 z-score 최저: 전기전자",
+   "value": -1.0,
    "unit": "",
    "as_of": "2026-12-02",
    "source": "KRX 가공",
@@ -864,7 +902,6 @@
   }
  ],
  "sources": {
-  "krx_sector_missing": "전기·전자",
   "ecos": "ok",
   "krx": "ok",
   "krx_stock": "ok",
@@ -953,6 +990,15 @@
     "3m": -26.8,
     "ytd": -21.8,
     "z": 0.6
+   },
+   {
+    "name": "전기전자",
+    "fid": "S19",
+    "1w": 19.0,
+    "1m": -8.8,
+    "3m": -21.0,
+    "ytd": 65.6,
+    "z": -1.0
    },
    {
     "name": "의료·정밀기기",
@@ -1070,6 +1116,15 @@
     "3m": -0.1,
     "ytd": -39.7,
     "z": 1.8
+   },
+   {
+    "name": "부동산",
+    "fid": "S33",
+    "1w": -0.6,
+    "1m": -7.2,
+    "3m": -16.2,
+    "ytd": -23.4,
+    "z": 0.1
    }
   ],
   "deep": [

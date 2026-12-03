@@ -1,7 +1,7 @@
 {
- "ok": false,
- "numbers_checked": 129,
- "numbers_ok": 129,
+ "ok": true,
+ "numbers_checked": 140,
+ "numbers_ok": 140,
  "unknown_ids": 0,
  "forbidden": 0,
  "sections": {
@@ -13,28 +13,22 @@
   "macro": {
    "ok": true,
    "issues": [],
-   "numbers": "40/40"
+   "numbers": "54/54"
   },
   "sector": {
-   "ok": false,
-   "issues": [
-    {
-     "type": "too_many_sentences",
-     "sentence": "",
-     "detail": "7문장 > 5문장"
-    }
-   ],
-   "numbers": "17/17"
+   "ok": true,
+   "issues": [],
+   "numbers": "2/2"
   },
   "deep:semis": {
    "ok": true,
    "issues": [],
-   "numbers": "30/30"
+   "numbers": "35/35"
   },
   "risk": {
    "ok": true,
    "issues": [],
-   "numbers": "24/24"
+   "numbers": "31/31"
   },
   "summary": {
    "ok": true,
@@ -42,5 +36,5 @@
    "numbers": "18/18"
   }
  },
- "critic_applied": 12
+ "critic_applied": 9
 }

@@ -32,13 +32,17 @@ jobs:
         run: |
           pip install -e .
           npm install -g @anthropic-ai/claude-code  # 구독 플랜 백엔드(claude -p)
+      - name: Network probe
+        run: |
+          for u in https://ecos.bok.or.kr/api/ https://data-dbg.krx.co.kr/svc/apis https://opendart.fss.or.kr/api/ https://apis.data.go.kr/1220000/Itemtrade/getItemtradeList https://api.anthropic.com/; do
+            printf '%s ' "$u"; curl -s -o /dev/null -m 15 -w '%{http_code} %{time_total}s\n' "$u" || echo "실패(timeout/연결 불가)"
+          done
       - name: Doctor
         id: doctor
         run: |
           set +e
-          python -m kraw doctor --out doctor_report.md > doctor.log 2>&1
-          code=$?
-          cat doctor.log
+          timeout 900 python -u -m kraw doctor --out doctor_report.md 2>&1 | tee doctor.log
+          code=${PIPESTATUS[0]}
           [ -s doctor_report.md ] || { echo "doctor 실행 자체가 실패했다:"; echo; echo '```'; tail -40 doctor.log; echo '```'; } > doctor_report.md
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit 0

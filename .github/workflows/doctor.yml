@@ -1,0 +1,44 @@
+name: doctor
+
+on:
+  schedule:
+    - cron: "0 0 1 * *" # 매월 1일 09:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  doctor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+      KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
+      DART_API_KEY: ${{ secrets.DART_API_KEY }}
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      WRITER_MODEL: ${{ vars.WRITER_MODEL }}
+      CRITIC_MODEL: ${{ vars.CRITIC_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install .
+      - name: Doctor
+        id: doctor
+        run: |
+          set +e
+          python -m kraw doctor --out doctor_report.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Report as issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.doctor.outputs.code }}
+        run: |
+          if [ "$CODE" = "0" ]; then t="doctor: 정상 ($(date +%Y-%m))"; else t="doctor: 점검 필요 ($(date +%Y-%m))"; fi
+          gh issue create --title "$t" --body-file doctor_report.md

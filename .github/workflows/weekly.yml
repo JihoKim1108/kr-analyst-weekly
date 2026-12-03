@@ -1,0 +1,99 @@
+name: weekly report
+
+on:
+  schedule:
+    - cron: "0 0 * * 6" # 토요일 09:00 KST
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "데이터 기준일 YYYY-MM-DD (비우면 실행일 직전 평일)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  issues: write
+
+concurrency:
+  group: weekly-report
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+      KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
+      DART_API_KEY: ${{ secrets.DART_API_KEY }}
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      WRITER_MODEL: ${{ vars.WRITER_MODEL }}
+      CRITIC_MODEL: ${{ vars.CRITIC_MODEL }}
+      INPUT_DATE: ${{ github.event.inputs.date }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install .
+      - name: Run pipeline
+        id: run
+        run: |
+          set +e
+          if [ -n "$INPUT_DATE" ]; then
+            python -m kraw run --week auto --date "$INPUT_DATE" | tee run.log
+          else
+            python -m kraw run --week auto | tee run.log
+          fi
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          week=$(head -1 run.log | awk '{print $2}')  # "[kraw] 2026-W49 · ..."
+          echo "week=$week" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Commit derived reports only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/
+          if ! git diff --cached --quiet; then
+            git commit -m "report: ${{ steps.run.outputs.week }}"
+            git push
+          fi
+      - name: Open issue on failure or verify warning
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEEK: ${{ steps.run.outputs.week }}
+          CODE: ${{ steps.run.outputs.code }}
+        run: |
+          vf="reports/$WEEK/verify.json"
+          if [ "$CODE" != "0" ]; then
+            gh issue create --title "주간 보고서 실패: $WEEK (exit $CODE)" --body-file run.log
+            exit 1
+          fi
+          if [ -f "$vf" ] && [ "$(python -c "import json;print(json.load(open('$vf'))['ok'])")" != "True" ]; then
+            {
+              echo "검증 경고가 있는 채로 발행했습니다. 섹션 상단에 경고 배지가 표시됩니다."
+              echo
+              echo '```json'
+              cat "$vf"
+              echo '```'
+            } > issue.md
+            gh issue create --title "검증 경고: $WEEK" --body-file issue.md
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

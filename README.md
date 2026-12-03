@@ -1,0 +1,101 @@
+# kr-analyst-weekly
+
+매주 토요일 아침, 한국 경제지표와 한국 주식시장 섹터를 분석한 **주간 전략 보고서**를 자동으로 만들어 GitHub Pages에 게시한다.
+
+원칙은 하나다. **숫자는 코드가 만들고, 해석은 LLM이 쓴다.** LLM은 코드가 만든 Fact Sheet(번호 붙은 사실 목록)만 근거로 쓰고, 모든 주장에 사실 ID를 단다. 코드는 본문의 숫자를 Fact Sheet와 대조해 검증하고, 별도 비평 패스가 논리를 검토한다.
+
+처음 설정은 [SETUP.md](SETUP.md)를 따른다.
+
+## 보고서 구성
+
+| 층 | 내용 | 형식 |
+|---|---|---|
+| Layer 1 매크로 | 기준금리, 국고채 3·10년, 장단기 스프레드, 원/달러·엔·위안, 물가, 경기종합지수, 수출, 반도체·메모리 수출, 경상수지 | 글 + 표. "이번 주 새로 발표된 것"과 "누적 추세"를 나눈다 |
+| Layer 1.5 지표 탐색기 | ECOS·관세청 지표 35개, 2016년 1월부터 | 인터랙티브 차트(SVG + 바닐라 JS, 의존성 없음). 서술 없음 |
+| Layer 2 섹터 스캔 | KOSPI 업종지수 전체의 1주·1개월·3개월·연초 이후 수익률, 상대강도 z-score, 52주 위치 | 히트맵 + 최대 5문장 |
+| Layer 3 심층 | 반도체 하나만. 대표 종목 실적(DART)·밸류에이션(PBR, 4개 분기 PER)과 과거 분포 위치, 수출 단가·물량 분해, 섹터 시각과 반증 조건 | 글 중심 |
+
+이 밖에 "지난주 판단 점검"(지난주 반증 조건을 이번 주 데이터로 기계적으로 평가)과 "다음 주 체크리스트"가 붙는다. 예시 화면은 [docs/sample-report.html](docs/sample-report.html)(가상 수치)이다.
+
+## 구조
+
+```
+fetch ──► compute ──► write ──► verify ──► render
+(어댑터)   (FactSheet)  (LLM 섹션별) (숫자 대조·   (정적 HTML)
+                         + 비평 패스   금지어·길이)
+```
+
+```
+config/      series.yaml(지표 정의·검증 기록) · sectors.yaml(업종 매핑·심층 섹터) · report.yaml(모델·한도)
+src/kraw/    sources/{ecos,krx,dart,customs}.py · schemas.py · compute.py · factsheet.py
+             writer.py · mockllm.py · verify.py · render.py · main.py
+prompts/     analyst_system.md · section_*.md · critic.md   (코드와 분리)
+templates/   report.html.j2 · style.css
+tests/       어댑터·계산·검증 테스트, fixtures/(녹화 응답 + 합성 데이터 가짜 API)
+reports/     주차별 파생 산출물: YYYY-Www/{factsheet.json, report.md, thesis.json, verify.json, meta.json}
+site/        빌드 결과 (gh-pages 배포 전용, 커밋하지 않음)
+```
+
+- 소스 하나가 실패해도 보고서는 "결측" 표시와 함께 발행된다. ECOS와 KRX가 **동시에** 실패할 때만 발행을 멈추고 Issue를 연다.
+- 검증 실패 섹션은 1회 재작성한다. 그래도 실패하면 발행하되 섹션 위에 "검증 경고"를 띄우고 Issue를 연다.
+- `config/series.yaml`에 지표를 추가하면 탐색기와 Fact Sheet에 자동 반영된다. `sectors.yaml`의 `deep`에 섹터를 추가하면 같은 코드로 심층 분석이 돈다.
+- DB·점수·티어·랭킹 없음. 실행마다 공식 API에서 새로 받는다.
+- 전체 Python 코드(src) 약 1,850줄.
+
+## 명령
+
+```bash
+pip install -e '.[dev]'
+python -m kraw dry-run          # 합성 데이터 + 모의 LLM으로 전체 파이프라인 (.dryrun/ 에 출력)
+python -m kraw run --week auto  # 실제 실행 (키 필요. ANTHROPIC_API_KEY가 없으면 중단)
+python -m kraw run --mock-llm   # 실제 데이터 + 모의 LLM
+python -m kraw doctor           # 키·엔드포인트·코드·업종명 점검 (키 없어도 무엇이 없는지 출력)
+python -m kraw sectors          # KRX 응답의 업종명 전체를 config/krx_index_names.yaml로 저장하고 대조
+python -m kraw render           # reports/ 로 사이트만 다시 생성
+pytest -q                       # 네트워크 없이 통과
+```
+
+GitHub Actions: `weekly.yml`(토 09:00 KST + 수동), `doctor.yml`(매월 1일 + 수동, 결과를 Issue로), `ci.yml`(push마다 테스트 + dry-run).
+
+## 데이터 소스와 검증 상태 (2026-12-03 기준)
+
+| 소스 | 용도 | 상태 |
+|---|---|---|
+| 한국은행 ECOS Open API | 금리·환율·물가·경기·고용·수출입 총괄·경상수지 | 통계코드·항목코드 전부 **실제 호출로 검증**(sample 키, `series.yaml`의 `how`에 기록) |
+| KRX OPEN API | 업종지수 일별시세(`idx/kospi_dd_trd`), 유가증권 일별매매(`sto/stk_bydd_trd`) | 인증 방식(헤더 `AUTH_KEY`)은 공식 페이지로 확인. 경로·응답 필드명·업종명은 키가 없어 **미검증** → 키 등록 후 `doctor`·`sectors`로 확인 |
+| OpenDART | `corpCode.xml`, `fnlttMultiAcnt` | 엔드포인트·필드명은 개발가이드로 확인. 분기 `thstrm_amount`가 3개월 금액인지는 실제 응답으로 확인 필요(누적값으로도 계산하도록 구현) |
+| 공공데이터포털 관세청 품목별 수출입실적 | 반도체(HS 8542)·메모리(HS 854232) 수출 금액·중량 | 엔드포인트 존재 확인(미등록 키 403). 응답 필드는 명세 기준 → **미검증** |
+| Anthropic API | 작성(`WRITER_MODEL`, 기본 claude-opus-5-5)·비평(`CRITIC_MODEL`, 기본 claude-sonnet-5-5) | 거부 시 서버 측 fallback, 시스템 프롬프트+Fact Sheet 캐시 |
+
+스크래핑 기반 라이브러리(pykrx, FinanceDataReader, 네이버 금융 등)는 쓰지 않는다.
+
+계열 선택 메모:
+- 고용률은 ECOS에 15~64세 항목이 없어 **15세 이상(계절조정)** 으로 대체했다.
+- 제조업 업황 BSI는 `512Y013`(기업경기조사 실적)이 2026-11까지 갱신되고 있어 그대로 쓴다.
+- 총수출·총수입은 관세청 통계의 ECOS 재수록본(`901Y118`)을 쓴다. 반도체·메모리 HS는 관세청 API를 직접 쓴다.
+- 반도체 섹터 지수는 별도 지수 서비스 대신 대표 종목 시가총액 합계(시가총액 가중 바스켓)로 만든다.
+- 밸류에이션 과거 분포는 분기 말 시가총액 ÷ 직전 분기까지의 재무로 계산한다(공시 시차를 단순화한 근사).
+
+## 라이선스·약관 준수 설계
+
+KRX OPEN API 이용약관(2025-12-26 시행)은 제3자 정보 제공 금지(제11조 ②), 비상업적 이용(제6조 ②), 결과 화면에 "한국거래소 통계정보" 이용 표시(제10조 ③)를 요구한다. 그래서:
+
+1. **KRX 원천 데이터(지수 레벨, 주가, 거래대금, 시가총액 원값)는 저장소에 커밋하지도, 사이트에 게시하지도 않는다.** 매 실행마다 받아 메모리에서만 쓴다. `.gitignore`에 `data/raw/`가 있다.
+2. 사이트와 `factsheet.json`에는 **가공된 결과만** 담는다: 수익률(%), 상대강도, z-score, 밸류에이션 배수, 해석 문장. 원시 시세표·다운로드 버튼은 없다.
+3. 모든 보고서 하단에 출처를 표시한다: "자료: 한국거래소(KRX 통계정보), 한국은행 ECOS, 관세청, 금융감독원 DART. 가공·해석은 본 사이트의 책임."
+4. 광고·유료화 없음. 투자 권유 아님을 고지한다.
+5. ECOS·관세청 계열은 탐색기에 월별 시계열로 게시한다. 관세청 품목별 수출입실적은 공공데이터포털 페이지에 "이용허락범위 제한 없음"으로 표시되어 있다. **ECOS의 이용 조건(공공누리 유형·출처표시)은 이번 구축 중 확인하지 못했다.** 운영자가 ECOS 이용약관을 확인하고, 재배포를 제한하는 조건이 있으면 `series.yaml`에서 해당 지표를 빼거나 가공값만 남긴다.
+
+> **이 설계는 약관 해석에 근거한 것이며 법률 자문이 아니다. 운영자는 각 약관을 직접 확인할 것.**
+
+## 면책
+
+이 보고서는 정보 제공용이며 투자 권유가 아니다. 특정 종목의 매수·매도 의견이나 목표주가를 제시하지 않는다. 자동 생성된 해석은 틀릴 수 있다.
+
+## 다음 버전 후보 (지금은 만들지 않음)
+
+- 투자자별(외국인·기관) 수급 — 공식 무료 API로 안정적으로 얻을 방법이 확인되면
+- Anthropic API 웹 검색 도구로 주간 이벤트 맥락 추가 — 출처 링크 필수, Fact Sheet와 분리된 "시장 이벤트" 섹션
+- 경제지표 발표 캘린더
+- 산업통상부 매월 1일 수출입동향(잠정치) — 관세청 확정치보다 약 2주 빠르다. 안정적인 공식 소스가 확인되면
+- 심층 분석 섹터 추가 — `sectors.yaml`의 `deep`에 항목만 추가하면 동작하도록 구현되어 있다(프롬프트의 반증 조건 기본값만 섹터별로 채우면 된다)

@@ -1,0 +1,65 @@
+# SETUP — 사람이 할 일
+
+이 순서대로 하면 첫 보고서가 발행된다. 코드는 고칠 필요가 없다. 키 발급 승인에 하루 이상 걸리는 곳이 있으니 1단계를 먼저 시작한다.
+
+## 1. API 키 발급 (5개)
+
+| # | Secret 이름 | 발급처 | 신청할 서비스 | 비고 |
+|---|---|---|---|---|
+| 1 | `ECOS_API_KEY` | 한국은행 ECOS Open API — https://ecos.bok.or.kr/api/ → 인증키 신청 | (서비스 단위 신청 없음) | 회원가입 후 즉시 발급 |
+| 2 | `KRX_API_KEY` | KRX OPEN API — https://openapi.krx.co.kr → 회원가입 → 인증키 신청 | **서비스별로 각각 이용신청**: ① 지수 › **KOSPI 시리즈 일별시세정보** ② 주식 › **유가증권 일별매매정보** | 승인까지 시간이 걸릴 수 있다. 키 유효기간 1년(갱신 필요), 키당 하루 10,000건 |
+| 3 | `DART_API_KEY` | OpenDART — https://opendart.fss.or.kr → 인증키 신청 | (전체 API 공통 키) | 하루 20,000건 |
+| 4 | `DATA_GO_KR_KEY` | 공공데이터포털 — https://www.data.go.kr → "관세청_품목별 수출입실적" 검색 → **활용신청** | 관세청 품목별 수출입실적(국가 구분 없는 품목별 API) | 마이페이지의 **일반 인증키(Decoding)** 값을 쓴다. 승인 후 키가 동작하기까지 1~2시간 걸릴 수 있다 |
+| 5 | `ANTHROPIC_API_KEY` | https://console.anthropic.com → API Keys | — | 결제 수단 등록 필요. 한 번 실행에 섹션 6개 × (작성 + 비평 + 필요 시 재작성) 호출 |
+
+KRX 약관상 이 사이트는 **비상업적**으로만 운영해야 한다(광고·유료화 금지). README의 "라이선스·약관 준수 설계"를 한 번 읽는다.
+
+## 2. GitHub 저장소 준비
+
+1. GitHub에 새 저장소를 만들고 이 코드를 push 한다(공개 저장소여도 된다 — KRX 원천 데이터는 커밋되지 않는다).
+2. **Settings › Secrets and variables › Actions › Secrets** 에 위 5개를 같은 이름으로 등록한다.
+3. (선택) 같은 화면의 **Variables** 탭에 `WRITER_MODEL`, `CRITIC_MODEL`을 등록하면 모델을 바꿀 수 있다. 비워 두면 `claude-opus-5-5` / `claude-sonnet-5-5`.
+4. **Settings › Pages › Build and deployment › Source** 를 **GitHub Actions** 로 바꾼다.
+5. **Settings › Actions › General › Workflow permissions** 를 **Read and write permissions** 로 바꾼다(보고서 산출물 커밋과 Issue 생성에 필요).
+
+## 3. 연결 점검 (doctor)
+
+**Actions › doctor › Run workflow** 를 누른다. 끝나면 "doctor: …" Issue가 열린다. 확인할 것:
+
+- 키 5개가 모두 ✅ 인가.
+- **KRX 업종명 매핑 불일치**가 0개인가. 불일치가 있으면 로컬에서 아래를 실행해 실제 업종명 목록을 받고, `config/sectors.yaml`의 `krx_name`을 그 목록에 맞게 고친다(맞춘 항목은 `verified: true`로 바꾼다).
+
+  ```bash
+  pip install -e '.[dev]'
+  KRX_API_KEY=발급받은키 python -m kraw sectors
+  ```
+
+- 심층 종목(삼성전자, SK하이닉스, 한미반도체, DB하이텍)이 "미확인"으로 나오지 않는가. 4~5번째 종목은 KRX 반도체 지수 구성종목 중 시가총액 상위로 바꿔도 된다(`sectors.yaml`의 `stocks`).
+- 관세청 HS 8542, 854232가 ✅ 인가. ❌ 이고 오류가 "스키마 위반"이면 응답 필드명이 명세와 다른 것이다 — Issue 내용을 개발자에게 전달한다.
+
+doctor가 모두 정상이면 `series.yaml`·`sectors.yaml`의 `verified: false` 항목을 `true`로 바꿔 커밋해 둔다(선택).
+
+## 4. 첫 보고서 수동 실행
+
+**Actions › weekly report › Run workflow** 를 누른다(날짜 입력은 비워 둔다 → 실행일 직전 평일 기준).
+
+- 성공하면 `reports/YYYY-Www/`가 main에 커밋되고, Pages 주소(Settings › Pages 상단)에 보고서가 뜬다.
+- 검증 경고가 있으면 발행은 되고 "검증 경고: …" Issue가 열린다. 해당 섹션 위에 경고 배지가 붙는다.
+- ECOS와 KRX가 동시에 실패하면 발행하지 않고 "주간 보고서 실패" Issue가 열린다.
+
+이후로는 매주 토요일 09:00(KST)에 자동 실행되고, 매월 1일 doctor가 돈다.
+
+## 5. 운영 중 할 일
+
+- **KRX 키는 1년마다 갱신**해야 한다. 만료 전에 OPEN API 사이트에서 연장하고 Secret을 바꾼다.
+- doctor Issue에 ❌ 가 뜨면 그 달 안에 확인한다(API 변경을 보고서 실패 전에 잡는 장치다).
+- ECOS 이용 조건(출처표시·재배포 범위)을 한 번 직접 확인한다. 재배포 제한이 있으면 해당 지표를 `config/series.yaml`에서 지운다.
+
+## 로컬에서 미리 보기 (선택)
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e '.[dev]'
+python -m kraw dry-run      # 합성 데이터로 .dryrun/site/index.html 생성 (키 불필요)
+open .dryrun/site/index.html
+```

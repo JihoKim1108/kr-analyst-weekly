@@ -53,20 +53,13 @@ def parse(payload: dict, cycle: str) -> SourceResult:
     return SourceResult(ok=True, data=df, as_of=df.index[-1].date())
 
 
-def fetch(key: str, stat: str, cycle: str, items: list[str], start: date, end: date) -> SourceResult:
+def fetch(key: str, stat: str, cycle: str, items: list[str], start: date, end: date, rows: int = 100000) -> SourceResult:
+    """rows: 'sample' 키는 최대 10건만 허용된다(doctor가 키 없이 코드를 점검할 때 사용)."""
     if not key:
         return SourceResult.fail("ECOS_API_KEY 없음")
-    url = f"{BASE}/StatisticSearch/{key}/json/kr/1/100000/{stat}/{cycle}/{_fmt(start, cycle)}/{_fmt(end, cycle)}/" + "/".join(items)
+    url = f"{BASE}/StatisticSearch/{key}/json/kr/1/{rows}/{stat}/{cycle}/{_fmt(start, cycle)}/{_fmt(end, cycle)}/" + "/".join(items)
     try:
         return parse(http_get(url).json(), cycle)
     except Exception as e:  # noqa: BLE001 — 어댑터는 예외를 밖으로 던지지 않는다
         return SourceResult.fail(f"ECOS {stat}: {e}".replace(key, "***"))
 
-
-def item_list(key: str, stat: str) -> list[dict]:
-    """doctor용: 통계표의 항목 목록."""
-    url = f"{BASE}/StatisticItemList/{key}/json/kr/1/1000/{stat}"
-    try:
-        return http_get(url).json().get("StatisticItemList", {}).get("row", [])
-    except Exception:  # noqa: BLE001
-        return []

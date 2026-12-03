@@ -115,9 +115,10 @@ def run(args) -> int:
     from .writer import LLM, models, write_report
 
     wm, cm = models()
-    if args.mock_llm or not os.environ.get("ANTHROPIC_API_KEY"):
-        if not args.mock_llm:
-            print("  ANTHROPIC_API_KEY 없음 → 모의 LLM 사용")
+    if not args.mock_llm and not os.environ.get("ANTHROPIC_API_KEY"):
+        print("[kraw] ANTHROPIC_API_KEY 없음 — 키를 등록하거나 --mock-llm 으로 실행한다(모의 본문이 공개되지 않게 중단)")
+        return 3
+    if args.mock_llm:
         from .mockllm import MockLLM
 
         writer = critic = MockLLM(fs)
@@ -175,16 +176,16 @@ def doctor(args) -> int:
         lines.append(f"- {'✅' if ok else '❌'} `{k}` {'등록됨' if ok else '없음 — SETUP.md 참고'}")
     dd = data_date_for(datetime.now(KST).date())
     lines += ["", "## ECOS 통계코드"]
-    if env("ECOS_API_KEY"):
-        for c in series_cfg["series"]:
-            if c["source"] != "ecos":
-                continue
-            r = ecos.fetch(env("ECOS_API_KEY"), c["stat"], c["cycle"], c["items"], dd - timedelta(days=400), dd)
-            bad += not r.ok
-            lines.append(f"- {'✅' if r.ok else '❌'} {c['id']} {c['stat']}/{'/'.join(c['items'])}: "
-                         + (f"최신 {r.as_of}" if r.ok else r.error))
-    else:
-        lines.append("- ⏭ 키 없음")
+    ek = env("ECOS_API_KEY") or "sample"  # 키가 없어도 ECOS 공개 sample 키(10건)로 코드는 점검한다
+    if ek == "sample":
+        lines.append("- ℹ ECOS_API_KEY 없음 → 공개 sample 키로 코드만 점검(최근 10건)")
+    for c in series_cfg["series"]:
+        if c["source"] != "ecos":
+            continue
+        back = {"D": 20, "M": 400, "Q": 800}[c["cycle"]]
+        r = ecos.fetch(ek, c["stat"], c["cycle"], c["items"], dd - timedelta(days=back), dd, rows=10 if ek == "sample" else 1000)
+        bad += not r.ok
+        lines.append(f"- {'✅' if r.ok else '❌'} {c['id']} {c['stat']}/{'/'.join(c['items'])}: " + ((f"최신 {r.as_of}" if ek != "sample" else "응답·코드 확인") if r.ok else r.error))
     lines += ["", "## KRX 업종명 매핑"]
     if env("KRX_API_KEY"):
         try:

@@ -1,0 +1,5 @@
+{"status": "000", "message": "정상", "list": [
+ {"rcept_no": "1", "bsns_year": "2025", "stock_code": "005930", "reprt_code": "11014", "account_nm": "매출액", "fs_div": "CFS", "fs_nm": "연결재무제표", "sj_div": "IS", "sj_nm": "손익계산서", "thstrm_nm": "제 57 기 3분기", "thstrm_dt": "2025.07.01 ~ 2025.09.30", "thstrm_amount": "300", "thstrm_add_amount": "900", "currency": "KRW"},
+ {"rcept_no": "1", "bsns_year": "2025", "stock_code": "005930", "reprt_code": "11014", "account_nm": "매출액", "fs_div": "OFS", "fs_nm": "재무제표", "sj_div": "IS", "sj_nm": "손익계산서", "thstrm_amount": "1", "thstrm_add_amount": "1"},
+ {"rcept_no": "1", "bsns_year": "2025", "stock_code": "005930", "reprt_code": "11014", "account_nm": "자본총계", "fs_div": "CFS", "fs_nm": "연결재무제표", "sj_div": "BS", "sj_nm": "재무상태표", "thstrm_amount": "5,000"}
+]}

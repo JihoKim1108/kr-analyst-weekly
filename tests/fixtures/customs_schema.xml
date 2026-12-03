@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items>
+<item><exportDollar>600</exportDollar><hsCd>8542</hsCd><year>2026.01</year></item>
+</items></body></response>

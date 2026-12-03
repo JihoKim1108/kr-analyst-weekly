@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주간 전략 예시</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 증권사 리서치센터 주간 전략 — 차분하고 숫자가 먼저
+   IDEA: 인쇄된 리서치 보고서 한 부, 각주가 살아 있는
+   PICTURE: 메모리 수출 증가율 막대 + 반도체 상대강도 선, 첫 화면
+   COLOUR and TYPE: 흰 종이, 먹색, 딥 틸 하나; 등락은 한국식 빨강/파랑. Noto Serif KR 제목 + Noto Sans KR 본문
+   LAYOUT: 제목 띠 → 핵심 수치 줄 → 요약과 차트 → 섹션 순서대로 한 단 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6eaeb);--mute:light-dark(#5d6670,#9aa6ab);--rule:light-dark(#d9dde0,#26363a);--soft:light-dark(#f3f6f6,#132024);--acc:light-dark(#0b5d63,#5fc3c9);--up:light-dark(#c8302c,#ff6b63);--dn:light-dark(#1f5fbf,#6ea4ff);--warn:light-dark(#8a5a00,#f0bf5a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+h1,h2{font-family:"Noto Serif KR",serif;font-weight:700;line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,4.4vw,44px)}h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:14px}
+h3{font-size:17px;margin:26px 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+.sample{background:var(--warn);color:var(--bg);font-size:14px;font-weight:500;text-align:center;padding:8px 16px}
+.mast{border-bottom:3px double var(--ink)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);font-size:14px;margin-top:12px}
+.badge{color:var(--acc);font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin-top:22px}
+.kpi{padding:14px 16px 14px 0}
+.kpi b{display:block;font-size:clamp(22px,2.6vw,28px);font-family:"Noto Serif KR",serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.lead{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,48px);margin-top:28px}
+.sum ul{padding-left:18px;margin:0 0 14px}.sum li{margin-bottom:10px}
+.concl{border-left:3px solid var(--acc);padding:6px 0 6px 14px;font-weight:500}
+.cap{font-size:13px;color:var(--mute);margin-top:8px}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.nav{display:flex;gap:18px;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:14px;white-space:nowrap;background:var(--bg)}
+.nav a{color:var(--ink);text-decoration:none;flex:none}.nav a:hover{color:var(--acc)}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+section+section{border-top:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:13px}
+th:first-child,td:first-child{text-align:left}
+td.t{white-space:normal;text-align:left}
+.hm td{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 8px;border-radius:3px;font-size:13px;font-weight:500;background:var(--soft)}
+.tag.ok{color:var(--acc)}.tag.nd{color:var(--mute)}
+.kind{font-size:12px;color:var(--acc);font-weight:700;margin-right:6px}
+sup.f{font-size:11px;color:var(--acc);cursor:help;padding:0 1px;border-bottom:1px dotted var(--acc)}
+sup.f:focus{outline:2px solid var(--acc);outline-offset:1px}
+#tip{position:fixed;z-index:20;max-width:300px;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.5;padding:10px 12px;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .12s}
+#tip b{display:block}
+.stance{display:inline-block;font-weight:700;color:var(--up);border:1px solid currentColor;padding:0 10px;border-radius:3px;margin-right:8px}
+ol.risk{padding-left:20px}ol.risk li{margin-bottom:8px}
+footer{font-size:13px;color:var(--mute)}footer p{max-width:none}
+:root{--b:light-dark(#b0561a,#f0a35a)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:14px 0}
+.ctl>span{font-size:13px;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.btn{font:inherit;font-size:14px;min-height:44px;padding:4px 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:22px;cursor:pointer}
+.btn:hover{border-color:var(--acc)}.btn:focus-visible,.efig:focus-visible,.sp:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn[aria-pressed=true]{border-color:var(--acc);background:var(--soft);font-weight:500}
+.btn em{font-style:normal;font-size:11px;font-weight:700;color:var(--bg);border-radius:9px;padding:0 6px;margin-right:6px}
+.cat{margin:10px 0 4px;font-size:13px;color:var(--mute)}
+.efig{position:relative;height:clamp(300px,44vw,430px);touch-action:pan-y}
+.efig>svg{position:absolute;inset:0;width:100%;height:100%}
+#etip{position:absolute;top:8px;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.5;padding:8px 10px;border-radius:4px;pointer-events:none;white-space:nowrap;display:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:14px 0 6px}
+.st{border-top:3px solid;padding:10px 0}
+.st b{font-family:"Noto Serif KR",serif;font-size:clamp(22px,2.6vw,28px);white-space:nowrap}
+.st dl{display:grid;grid-template-columns:auto auto;gap:2px 14px;margin:6px 0 0;font-size:13.5px;justify-content:start}
+.st dt{color:var(--mute)}.st dd{margin:0;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:0;border-top:1px solid var(--rule);margin-top:10px}
+.sp{font:inherit;text-align:left;background:var(--bg);color:var(--ink);border:0;border-bottom:1px solid var(--rule);padding:10px 10px 8px 0;cursor:pointer;min-height:44px}
+.sp:hover .sn{color:var(--acc)}
+.sn{font-size:13px;display:block}.sv{font-size:15px;font-weight:500}.sc{font-size:12px;margin-left:6px}
+.sp svg{display:block;width:100%;height:30px;margin-top:4px}
+@media(max-width:760px){.lead{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#tip{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<div class="sample">예시 보고서 — 시스템 출력 형태를 보여주기 위한 것으로, 모든 수치는 가상입니다.</div>
+
+<header class="band mast"><div class="wrap">
+  <h1>반도체 쏠림은 강해지고, 시장의 폭은 좁아졌다</h1>
+  <div class="meta"><span>주간 전략 · 2026-W49</span><span>12월 5일(토) 발행 · 데이터 기준 12월 4일(금)</span><span class="badge">검증 통과 · 숫자 대조 48/48 · 비평 반영 1건</span></div>
+  <div class="kpis">
+    <div class="kpi"><span>코스피 주간</span><b class="up">+1.8%</b><span>1개월 +4.9%</span></div>
+    <div class="kpi"><span>국고채 3년</span><b>2.71%</b><span class="up">주간 +6bp</span></div>
+    <div class="kpi"><span>원/달러</span><b>1,392.5</b><span class="dn">주간 −0.8% (원화 강세)</span></div>
+    <div class="kpi"><span>11월 소비자물가 · 신규</span><b>2.1%</b><span class="dn">전월 2.3%</span></div>
+    <div class="kpi"><span>메모리 수출 (10월)</span><b class="up">+31.6%</b><span>전년동월비</span></div>
+  </div>
+  <div class="lead">
+    <div class="sum">
+      <ul>
+        <li>코스피는 주간 1.8% 올랐지만 17개 업종 중 4개만 지수를 웃돌았다<sup class="f" data-f="S01">S01</sup><sup class="f" data-f="S02">S02</sup>. 상승은 전기·전자 한 업종에 기댄 것이다.</li>
+        <li>반도체 판단은 유지한다. 반증 조건은 모두 충족되지 않았다. 다만 이번 주에 새로 나온 수출 데이터가 없어서, 판단을 재확인했다기보다 그대로 이월한 것에 가깝다<sup class="f" data-f="T01">T01</sup>.</li>
+        <li>국고채 3년물(+6bp)이 10년물(+3bp)보다 많이 올라 장단기 스프레드가 31bp로 좁혀졌다<sup class="f" data-f="M02">M02</sup><sup class="f" data-f="M04">M04</sup>. 금리 인하 기대가 줄어든 쪽으로 읽힌다.</li>
+      </ul>
+      <p class="concl">결론: 반도체 시각은 <b>우호</b>로 유지한다. 다만 시장의 폭이 좁고 밸류에이션 백분위가 높아서, 다음 주에는 업종 확산과 11월 수출 확정치를 가장 먼저 확인해야 한다.</p>
+    </div>
+    <div>
+      <div class="legend"><span><i style="background:var(--acc)"></i>메모리(HS 854232) 수출 전년동월비, %</span><span><i style="background:var(--up);height:3px;vertical-align:3px"></i>반도체 섹터 상대강도 (코스피=100 기준, 2025-11=100)</span></div>
+      <div class="fig" id="chart"><svg aria-label="메모리 수출 증가율과 반도체 상대강도"></svg></div>
+      <div class="cap">11월 수출 확정치는 관세청 갱신(익월 중순) 전이라 비어 있다. 자료: 관세청, 한국거래소(KRX 통계정보) 가공.</div>
+    </div>
+  </div>
+</div></header>
+
+<nav class="nav scroll"><a href="#review">지난주 판단 점검</a><a href="#macro">매크로</a><a href="#explore">지표 탐색기</a><a href="#sector">섹터 로테이션</a><a href="#semi">심층: 반도체</a><a href="#risk">다음 주 체크리스트</a></nav>
+
+<section class="band" id="review"><div class="wrap">
+  <h2>지난주 판단 점검</h2>
+  <p>W48 보고서의 판단 세 개를 이번 주 데이터로 점검했다. 반증 조건은 기계적으로 평가했고, 해석은 그 결과 위에서만 한다.</p>
+  <table class="stack"><thead><tr><th>W48 판단</th><th>반증 조건</th><th>이번 주 값</th><th>결과</th></tr></thead><tbody id="rev"></tbody></table>
+  <p style="margin-top:14px"><span class="kind">해석</span>세 판단 모두 유지한다. 다만 T01은 "이번 주에도 유지"가 아니라 "새 정보가 없어 유지"다. 10월 수출치는 지난주와 같은 값이다. 둘을 구분하지 않으면 같은 데이터를 두 번 근거로 세는 셈이 된다.</p>
+</div></section>
+
+<section class="band" id="macro"><div class="wrap">
+  <h2>매크로: 물가는 내려왔지만 단기금리는 반대로 움직였다</h2>
+  <h3>이번 주 새로 발표된 지표</h3>
+  <p><span class="kind">관찰</span>11월 소비자물가는 전년동월비 2.1%로 전월 2.3%에서 낮아졌다<sup class="f" data-f="M06">M06</sup>. 근원물가도 2.0%로 0.1%p 내렸다<sup class="f" data-f="M07">M07</sup>. 10월 경기선행지수 순환변동치는 101.2로, 5개월 연속 올랐다<sup class="f" data-f="M11">M11</sup>.</p>
+  <h3>누적 추세</h3>
+  <p><span class="kind">관찰</span>같은 주에 국고채 3년물은 2.71%로 6bp 올랐고, 10년물은 3.02%로 3bp 올랐다<sup class="f" data-f="M02">M02</sup><sup class="f" data-f="M03">M03</sup>. 원/달러는 0.8% 내려 원화가 강해졌다<sup class="f" data-f="M05">M05</sup>.</p>
+  <p><span class="kind">해석</span>물가가 내렸는데 단기금리가 올랐다. 물가 둔화가 인하 기대를 키우지 못했다는 뜻이다. 이는 선행지수 상승과 함께 "경기가 버티니 서두를 이유가 없다"는 해석과 들어맞는다. 다만 이 보고서의 데이터만으로는 금리를 움직인 원인을 특정할 수 없다. 상관을 보여줄 뿐, 인과의 방향을 확인한 것은 아니다.</p>
+  <p><span class="kind">주식 함의</span>단기금리 상승은 높은 PER 업종에 밸류에이션 부담으로 작용할 수 있다. 원화 강세는 수출 기업의 원화 환산 이익에 불리하다. 둘 다 아직 크기가 작으므로, 다음 주에 방향이 이어지는지 확인한다.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>지표</th><th>최신</th><th>직전</th><th>기준</th><th>근거</th></tr></thead><tbody id="mtab"></tbody></table></div>
+</div></section>
+
+<section class="band" id="explore"><div class="wrap">
+  <h2>경제지표 탐색기</h2>
+  <p>보고서에 쓰인 지표와 그 밖에 공식 API로 받을 수 있는 한국 경제지표 34개를 2016년 1월부터 볼 수 있다. 지표는 두 개까지 겹쳐 볼 수 있다. 첫 번째(A)는 왼쪽 축, 두 번째(B)는 오른쪽 축이고, 단위가 같으면 축을 함께 쓴다. 차트 위에서 움직이거나 차트를 선택한 뒤 ←/→ 키로 시점별 값을 볼 수 있다.</p>
+  <div class="ctl"><span>빠른 비교</span><div class="seg" id="pre"></div></div>
+  <div id="cats"></div>
+  <div class="ctl"><span>기간</span><div class="seg" id="rng"></div></div>
+  <div class="efig" id="efig" tabindex="0" aria-label="선택한 경제지표 시계열 차트. 좌우 화살표로 시점 이동"><svg id="esvg"></svg><div id="etip"></div></div>
+  <div class="stats" id="stats"></div>
+  <div class="cap">자료: 한국은행 ECOS, 관세청(공공데이터포털). 통계청 작성 지표는 ECOS 재수록본 기준. 분기 지표(GDP)는 분기 말 월에 표시. 예시를 위한 가상 계열.</div>
+  <h3>전체 지표 한눈에 보기 (최근 5년)</h3>
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<section class="band" id="sector"><div class="wrap">
+  <h2>섹터 로테이션: 전기·전자와 증권으로 쏠림</h2>
+  <p><span class="kind">관찰</span>최근 52주 기준으로 상대강도 변화 z-score가 가장 높은 업종은 전기·전자(+1.9)다. 가장 낮은 업종은 IT 서비스(−1.4)다<sup class="f" data-f="S03">S03</sup>. 코스피보다 주간 수익률이 높았던 업종은 17개 중 4개다<sup class="f" data-f="S02">S02</sup>. 증권(+3.6%)의 강세는 거래대금 증가 기대와 함께 움직이는 경향이 있지만, v1은 거래대금을 수집하지 않으므로 이 연결은 가설로만 남긴다.</p>
+  <div class="scroll"><table class="hm"><thead><tr><th>업종</th><th>1주</th><th>1개월</th><th>3개월</th><th>연초 이후</th><th>상대강도 z</th></tr></thead><tbody id="hm"></tbody></table></div>
+  <div class="cap">수익률은 KRX 업종지수 종가로 계산했다. z는 코스피 대비 4주 상대수익률을 최근 52주 분포로 표준화한 값이다. 빨강은 상승, 파랑은 하락.</div>
+</div></section>
+
+<section class="band" id="semi"><div class="wrap">
+  <h2>심층: 반도체</h2>
+  <p><span class="stance">우호</span>유지 · 반증 조건 2개 모두 미충족</p>
+  <h3>현황</h3>
+  <p><span class="kind">관찰</span>반도체 섹터는 주간 4.6%, 3개월 21.0% 올라 코스피를 3개월간 10.6%p 앞섰다<sup class="f" data-f="D01">D01</sup>. 10월 메모리 수출은 전년동월비 31.6%로, 최근 12개월 중 두 번째로 높다<sup class="f" data-f="M10">M10</sup>.</p>
+  <h3>수출: 가격인가 물량인가</h3>
+  <p><span class="kind">관찰</span>관세청 수출 금액을 중량으로 나눈 단가 대용치는 전년 대비 18.9% 올랐고, 중량은 10.7% 늘었다<sup class="f" data-f="D07">D07</sup>. 증가분의 절반 이상이 단가에서 나왔다는 뜻이다.</p>
+  <p><span class="kind">해석</span>메모리 수출 증가는 실적 개선의 <b>필요조건</b>이지만 <b>충분조건</b>은 아니다. 수출액이 늘어도 원가와 감가상각이 더 빨리 늘면 이익률은 오르지 않는다. 단가가 증가를 이끌고 있다는 점이 그래서 중요하다. 다만 중량 기준 단가는 제품 구성 변화(고용량 제품 비중 확대)에도 움직이므로, 실제 판가와 같지 않다.</p>
+  <p><span class="kind">해석</span>인과의 방향도 짚어둔다. 이 섹터의 주가는 수출 지표보다 먼저 움직이는 경향이 있다. 그래서 10월 수출 호조는 주가 상승의 원인이라기보다, 이미 주가에 반영된 기대를 확인해 준 것에 가깝다.</p>
+  <h3>실적과 밸류에이션</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>종목</th><th>PBR</th><th>PER (4개 분기)</th><th>3Q 영업이익률</th><th>영업이익 YoY</th><th>근거</th></tr></thead><tbody id="semi-t"></tbody></table></div>
+  <div class="cap">시가총액(KRX)과 DART 분기 재무로 계산. 예시를 위한 가상 수치이며 실제 기업 실적이 아님.</div>
+  <p style="margin-top:14px"><span class="kind">해석</span>섹터 PBR 2.4배는 10년 분포에서 78번째 백분위다<sup class="f" data-f="D02">D02</sup>. 이익 증가를 빼면 이 수준을 설명하기 어렵다. 이익 추정이 꺾이면 밸류에이션이 먼저 부담으로 바뀔 자리다.</p>
+  <h3>반증 조건 (다음 주부터 기계적으로 점검)</h3>
+  <table class="stack"><thead><tr><th>조건</th><th>현재</th><th>여유</th></tr></thead><tbody>
+    <tr><td class="t">메모리 수출 전년동월비 &lt; 0%</td><td>+31.6%</td><td>31.6%p</td></tr>
+    <tr><td class="t">반도체 3개월 상대수익률 &lt; 0%p</td><td>+10.6%p</td><td>10.6%p</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band" id="risk"><div class="wrap">
+  <h2>다음 주 체크리스트</h2>
+  <ol class="risk">
+    <li><b>관세청 11월 수출 확정치(12월 중순 예정)</b>: 메모리 증가율이 3개월 평균(20.2%)보다 높은지 확인한다<sup class="f" data-f="M09">M09</sup>. 이번 주 반도체 판단이 새 근거로 재확인되는 첫 기회다.</li>
+    <li><b>업종 확산</b>: 코스피를 웃돈 업종이 4개에서 8개 이상으로 늘어나는지 본다. 늘지 않으면 지수 상승의 지속성에 대한 신뢰를 낮춘다.</li>
+    <li><b>국고채 3년 2.80% 상회 여부</b>: 넘어서면 높은 PER 종목(한미반도체 등)의 밸류에이션 부담이 커진다.</li>
+    <li><b>반도체 PBR 백분위 0.85 상회 여부</b>: 넘어서면 시각을 중립으로 낮출지 검토한다.</li>
+  </ol>
+</div></section>
+
+<footer class="band" style="border-top:3px double var(--ink)"><div class="wrap">
+  <p>자료: 한국거래소(KRX 통계정보), 한국은행 ECOS, 관세청, 금융감독원 DART. 가공과 해석은 본 사이트의 책임이며, 원천 데이터는 게시하지 않는다.</p>
+  <p>이 보고서는 정보 제공용이며 투자 권유가 아니다. 특정 종목의 매수·매도 의견이나 목표주가를 제시하지 않는다.</p>
+  <p>작성 claude-opus-5-5 · 비평 claude-sonnet-5-5 · 생성 2026-12-05 09:07 KST · 검증: 숫자 대조 48/48, Fact ID 누락 0, 금지어 0</p>
+</div></footer>
+<div id="tip" role="tooltip"></div>
+
+<script>{
+const F={
+S01:["코스피 주간 수익률","+1.8%","2026-12-04","KRX"],
+S02:["코스피 상회 업종 수(주간)","4 / 17","2026-12-04","KRX 가공"],
+S03:["상대강도 변화 z-score 최대/최소","전기·전자 +1.9 / IT 서비스 −1.4","2026-12-04","KRX 가공"],
+T01:["W48 반도체 판단 반증 점검","미충족 · 새 데이터 없음","2026-12-04","관세청·KRX 가공"],
+M02:["국고채 3년","2.71% (주간 +6bp)","2026-12-04","ECOS"],
+M03:["국고채 10년","3.02% (주간 +3bp)","2026-12-04","ECOS"],
+M04:["장단기 스프레드(10Y−3Y)","31bp (전주 34bp)","2026-12-04","ECOS 가공"],
+M05:["원/달러","1,392.5원 (주간 −0.8%)","2026-12-04","ECOS"],
+M06:["소비자물가 전년동월비","2.1% (전월 2.3%)","2026-11","ECOS"],
+M07:["근원물가 전년동월비","2.0% (전월 2.1%)","2026-11","ECOS"],
+M09:["반도체(HS 8542) 수출 전년동월비","+23.4% (3개월 평균 20.2%)","2026-10","관세청"],
+M10:["메모리(HS 854232) 수출 전년동월비","+31.6% (12개월 중 2위)","2026-10","관세청"],
+M11:["경기선행지수 순환변동치","101.2 (전월 +0.2)","2026-10","ECOS"],
+D01:["반도체 섹터 수익률","주간 +4.6%, 3개월 +21.0%, 상대 +10.6%p","2026-12-04","KRX 가공"],
+D02:["반도체 섹터 PBR","2.4배 (10년 백분위 0.78)","2026-12-04","KRX·DART 가공"],
+D07:["메모리 수출 단가 대용치 / 중량","+18.9% / +10.7% YoY","2026-10","관세청 가공"]};
+const $=s=>document.querySelector(s);
+const tip=$("#tip");
+const show=e=>{const d=F[e.target.dataset.f];if(!d)return;tip.innerHTML="";const b=document.createElement("b");b.textContent=e.target.dataset.f+" · "+d[0];tip.append(b,d[1]+" · 기준 "+d[2]+" · "+d[3]);const r=e.target.getBoundingClientRect();tip.style.opacity=1;const x=Math.min(r.left,innerWidth-tip.offsetWidth-8);tip.style.left=Math.max(8,x)+"px";tip.style.top=(r.bottom+8+tip.offsetHeight>innerHeight?r.top-tip.offsetHeight-8:r.bottom+8)+"px"};
+const hide=()=>tip.style.opacity=0;
+document.querySelectorAll("sup.f").forEach(s=>{s.tabIndex=0;s.addEventListener("mouseenter",show);s.addEventListener("focus",show);s.addEventListener("click",show);s.addEventListener("mouseleave",hide);s.addEventListener("blur",hide)});
+
+const sg=v=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(1);
+$("#rev").innerHTML=[
+["반도체 우호 (T01)","메모리 수출 YoY &lt; 0%","+31.6% (10월, 지난주와 동일)",'<span class="tag nd">유지 · 새 데이터 없음</span>'],
+["반도체 우호 (T02)","반도체 3개월 상대수익률 &lt; 0%p","+10.6%p",'<span class="tag ok">유지</span>'],
+["스프레드 축소는 아직 경기 둔화 신호 아님 (T03)","10Y−3Y &lt; 20bp","31bp (전주 34bp)",'<span class="tag ok">유지 · 축소 진행</span>']
+].map(r=>`<tr>${r.map((c,i)=>`<td class="${i<2?"t":""}">${c}</td>`).join("")}</tr>`).join("");
+
+$("#mtab").innerHTML=[
+["기준금리","2.25%","2.25%","2026-12","M01"],["국고채 3년","2.71%","2.65%","주간","M02"],["국고채 10년","3.02%","2.99%","주간","M03"],
+["원/달러","1,392.5","1,403.7","주간","M05"],["소비자물가 YoY","2.1%","2.3%","2026-11 · 신규","M06"],["근원물가 YoY","2.0%","2.1%","2026-11 · 신규","M07"],
+["경기선행 순환변동치","101.2","101.0","2026-10 · 신규","M11"],["총수출 YoY","+4.1%","+2.6%","2026-10","M08"],["반도체 수출 YoY","+23.4%","+18.1%","2026-10","M09"],["경상수지","102.4억$","88.0억$","2026-09","M12"]
+].map(r=>`<tr>${r.map((c,i)=>`<td>${i==4?`<span style="color:var(--acc)">${c}</span>`:c}</td>`).join("")}</tr>`).join("");
+
+const S=[["코스피",1.8,4.9,10.4,28.6,null],["전기·전자",4.1,9.6,18.2,52.3,1.9],["증권",3.6,7.2,15.8,44.1,1.2],["기계·장비",2.8,6.1,12.5,38.9,1.0],["의료·정밀기기",2.3,5.0,6.8,11.2,0.6],["철강·금속",1.0,4.2,3.9,8.8,0.3],["금융",1.2,3.4,7.9,21.5,0.2],["보험",0.9,1.7,4.0,12.6,0.0],["전기·가스",0.2,3.1,5.5,17.3,0.4],["운송장비·부품",0.6,2.1,5.4,14.0,-0.3],["건설",0.4,-1.5,2.2,6.0,-0.4],["음식료·담배",-0.3,0.8,-1.1,2.4,-0.2],["운송·창고",-0.5,-1.1,1.6,4.5,-0.3],["제약",-0.9,1.2,-2.3,3.1,-0.5],["유통",-0.7,-2.0,-3.4,-1.8,-0.7],["통신",-1.8,-2.6,0.4,9.9,-0.8],["화학",-1.4,-3.8,-6.1,-9.7,-1.1],["IT 서비스",-2.1,-4.4,-8.0,-5.6,-1.4]];
+const cell=(v,m)=>{if(v===null)return"<td>—</td>";const a=Math.min(Math.abs(v)/m,1)*.42;const c=v>=0?"200,48,44":"31,95,191";return`<td style="background:rgba(${c},${a.toFixed(2)})">${sg(v)}${m>3?"%":""}</td>`};
+$("#hm").innerHTML=S.map((r,k)=>`<tr${k==0?' style="font-weight:700"':""}><td>${r[0]}</td>${cell(r[1],4.5)}${cell(r[2],10)}${cell(r[3],18)}${cell(r[4],50)}${cell(r[5],2)}</tr>`).join("");
+
+$("#semi-t").innerHTML=[["삼성전자","1.6배","14.2배","18.5%","+46%","D03"],["SK하이닉스","3.1배","9.8배","44.0%","+38%","D04"],["한미반도체","9.2배","41.5배","42.3%","+12%","D05"]]
+.map(r=>`<tr>${r.map((c,i)=>`<td>${i==5?`<span style="color:var(--acc)">${c}</span>`:c}</td>`).join("")}</tr>`).join("");
+
+const L=["25.11","12","26.1","2","3","4","5","6","7","8","9","10","11"];
+const EX=[-4.2,2.5,8.9,12.4,10.1,15.3,19.8,24.6,33.0,27.4,25.1,31.6,null];
+const RS=[100,98,101,104,103,107,110,116,121,119,118,124,126];
+const s=$("#chart svg"),css=getComputedStyle(document.documentElement);
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight,sm=W<520,p={l:sm?30:38,r:sm?34:42,t:12,b:26},w=W-p.l-p.r,h=H-p.t-p.b,n=L.length,bw=w/n;
+const ey=v=>p.t+h*(1-(v+10)/50),ry=v=>p.t+h*(1-(v-90)/40);
+let o="";[-10,0,10,20,30,40].forEach(v=>{o+=`<line x1="${p.l}" x2="${W-p.r}" y1="${ey(v)}" y2="${ey(v)}" stroke="var(--rule)" ${v==0?'stroke-width="1.5"':""}/><text x="${p.l-6}" y="${ey(v)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${v}</text>`});
+[90,100,110,120,130].forEach(v=>{o+=`<text x="${W-p.r+6}" y="${ry(v)+4}" font-size="11" fill="var(--up)">${v}</text>`});
+EX.forEach((v,i)=>{const x=p.l+i*bw+bw*.18;if(v===null){o+=`<rect x="${x}" y="${ey(4)}" width="${bw*.64}" height="${ey(0)-ey(4)}" fill="none" stroke="var(--mute)" stroke-dasharray="3 3"/>`;return}const y=ey(Math.max(v,0)),y0=ey(Math.min(v,0));o+=`<rect x="${x}" y="${y}" width="${bw*.64}" height="${y0-y}" fill="var(--acc)" opacity="${i==11?1:.55}"/>`});
+o+=`<polyline fill="none" stroke="var(--up)" stroke-width="2.2" points="${RS.map((v,i)=>`${p.l+i*bw+bw/2},${ry(v)}`).join(" ")}"/>`;
+o+=`<circle cx="${p.l+12*bw+bw/2}" cy="${ry(126)}" r="4" fill="var(--up)"/>`;
+L.forEach((t,i)=>{if(sm&&i%3)return;o+=`<text x="${p.l+i*bw+bw/2}" y="${H-8}" font-size="11" text-anchor="middle" fill="var(--mute)">${t}</text>`});
+s.innerHTML=o};
+const ro=new ResizeObserver(draw);ro.observe(s);
+}</script>
+<script>{
+const $=s=>document.querySelector(s);
+const N=131,E0="2026.11";
+const ix=k=>{const[y,m]=k.split(".").map(Number);return(y-2016)*12+m-1};
+const lab=i=>`${2016+Math.floor(i/12)}년 ${i%12+1}월`;
+const CATS=["금리·통화","환율","물가","경기·생산","고용","무역·대외","심리·자산"];
+const D=[
+{id:"base",c:0,n:"기준금리",u:"%",d:2,s:"ECOS",st:1,a:"2016.1:1.5,2016.6:1.25,2017.11:1.5,2018.11:1.75,2019.7:1.5,2019.10:1.25,2020.3:0.75,2020.5:0.5,2021.8:0.75,2021.11:1,2022.1:1.25,2022.4:1.5,2022.5:1.75,2022.7:2.25,2022.8:2.5,2022.10:3,2022.11:3.25,2023.1:3.5,2024.10:3.25,2024.11:3,2025.2:2.75,2025.5:2.5,2026.5:2.25"},
+{id:"ktb3",c:0,n:"국고채 3년",u:"%",d:2,s:"ECOS",z:.06,a:"2016.1:1.62,2016.8:1.21,2017.12:2.13,2018.10:2.02,2019.8:1.12,2020.8:0.85,2021.12:1.8,2022.6:3.6,2022.10:4.2,2023.1:3.4,2023.10:4,2024.12:2.6,2025.6:2.45,2026.3:2.5,2026.10:2.65,2026.11:2.71"},
+{id:"ktb10",c:0,n:"국고채 10년",u:"%",d:2,s:"ECOS",z:.06,a:"2016.1:1.95,2016.8:1.4,2018.1:2.7,2019.8:1.2,2020.8:1.4,2021.12:2.25,2022.10:4.4,2023.1:3.4,2023.10:4.3,2024.12:2.85,2025.6:2.8,2026.10:2.99,2026.11:3.02"},
+{id:"spr",c:0,n:"장단기 스프레드(10Y−3Y)",u:"bp",d:0,s:"ECOS 가공",dv:1},
+{id:"cred",c:0,n:"신용스프레드(회사채 AA− 대비 국고 3년)",u:"bp",d:0,s:"ECOS 가공",z:4,a:"2016.1:45,2020.4:80,2021.6:55,2022.11:140,2023.6:90,2024.12:50,2026.11:52"},
+{id:"corp",c:0,n:"회사채 AA− 3년",u:"%",d:2,s:"ECOS",dv:1},
+{id:"m2",c:0,n:"M2 증가율",u:"%",d:1,s:"ECOS",z:.3,end:"2026.9",a:"2016.1:7,2019.6:7.9,2020.12:9.8,2021.10:12.9,2023.3:3.2,2024.6:5.9,2025.12:7.5,2026.9:6.8"},
+{id:"hh",c:0,n:"가계대출 증가율",u:"%",d:1,s:"ECOS",z:.2,end:"2026.10",a:"2016.1:10.5,2018.6:7,2020.12:9.5,2021.9:9.8,2023.1:-0.5,2024.12:2,2026.10:3.4"},
+{id:"usd",c:1,n:"원/달러",u:"원",d:1,s:"ECOS",z:12,a:"2016.2:1230,2016.9:1100,2017.12:1070,2018.10:1130,2019.8:1215,2020.3:1230,2021.1:1095,2022.10:1430,2023.2:1270,2023.10:1355,2024.12:1470,2025.6:1365,2025.12:1440,2026.6:1410,2026.10:1403.7,2026.11:1392.5"},
+{id:"jpy",c:1,n:"원/100엔",u:"원",d:1,s:"ECOS",z:12,a:"2016.1:1000,2016.9:1080,2018.6:1000,2020.8:1120,2021.12:1010,2022.10:970,2023.7:905,2024.7:860,2024.12:945,2025.6:945,2026.11:905"},
+{id:"cny",c:1,n:"원/위안",u:"원",d:1,s:"ECOS",z:1.5,a:"2016.1:182,2018.1:165,2019.6:172,2021.6:175,2022.10:197,2023.6:183,2024.12:200,2025.6:190,2026.11:193"},
+{id:"vol",c:1,n:"원/달러 20일 변동성",u:"%",d:1,s:"ECOS 가공",z:.8,a:"2016.1:8,2020.3:15,2021.6:6,2022.10:13,2024.12:12,2025.6:8,2026.11:7.4"},
+{id:"cpi",c:2,n:"소비자물가 상승률",u:"%",d:1,s:"ECOS",z:.15,a:"2016.1:0.8,2016.12:1.3,2017.8:2.6,2019.9:-0.4,2020.5:-0.3,2021.10:3.2,2022.7:6.3,2023.7:2.3,2023.10:3.8,2024.9:1.6,2025.6:2.2,2026.6:2.5,2026.10:2.3,2026.11:2.1"},
+{id:"core",c:2,n:"근원물가 상승률",u:"%",d:1,s:"ECOS",z:.1,a:"2016.1:1.7,2019.9:0.6,2021.12:2.7,2022.11:4.8,2023.12:2.8,2024.12:1.9,2026.10:2.1,2026.11:2"},
+{id:"ppi",c:2,n:"생산자물가 상승률",u:"%",d:1,s:"ECOS",z:.3,end:"2026.10",a:"2016.3:-3.6,2017.1:3.9,2018.6:2,2020.5:-2.6,2022.6:10,2023.6:-0.2,2024.4:2.5,2025.6:0.5,2026.10:1.4"},
+{id:"exi",c:2,n:"기대인플레이션",u:"%",d:1,s:"ECOS",z:.08,a:"2016.1:2.5,2019.6:1.8,2022.7:4.7,2023.12:3,2024.12:2.7,2026.11:2.5"},
+{id:"gdp",c:3,n:"실질 GDP 성장률(전년동기비)",u:"%",d:1,s:"ECOS",q:1,z:.25,end:"2026.9",a:"2016.3:3,2018.6:2.8,2019.6:2.2,2020.6:-2.6,2021.6:6.3,2022.6:2.6,2023.3:0.9,2024.3:3.3,2024.12:1.2,2025.6:0.6,2026.3:1.6,2026.9:2.2"},
+{id:"cli",c:3,n:"경기선행지수 순환변동치",u:"",d:1,s:"ECOS",z:.15,end:"2026.10",a:"2016.1:100.2,2017.6:101,2019.3:98.5,2020.5:98.2,2021.6:102,2022.12:98.4,2023.6:99.3,2024.6:100.5,2025.3:99.6,2026.5:100.2,2026.6:100.4,2026.7:100.6,2026.8:100.8,2026.9:101,2026.10:101.2"},
+{id:"cci",c:3,n:"경기동행지수 순환변동치",u:"",d:1,s:"ECOS",z:.12,end:"2026.10",a:"2016.1:100,2018.6:100.6,2020.5:96.5,2022.6:101.6,2023.6:99.2,2024.12:98.6,2026.10:99.4"},
+{id:"ip",c:3,n:"산업생산 증가율",u:"%",d:1,s:"ECOS",z:1.5,end:"2026.10",a:"2016.1:1.5,2018.6:0.5,2020.5:-9.6,2021.4:12.7,2022.12:-9,2023.12:6.5,2024.6:3,2025.6:1,2026.10:4.2"},
+{id:"rt",c:3,n:"소매판매 증가율",u:"%",d:1,s:"ECOS",z:1.2,end:"2026.10",a:"2016.1:4,2019.6:2,2020.4:-2.2,2021.6:5,2023.6:-3,2024.12:-1.9,2025.6:-0.5,2026.10:1.1"},
+{id:"cx",c:3,n:"설비투자 증가율",u:"%",d:1,s:"ECOS",z:3,end:"2026.10",a:"2016.1:-3,2017.8:20,2019.3:-15,2021.3:13,2023.3:-8,2024.10:10,2025.6:5,2026.10:7.8"},
+{id:"un",c:4,n:"실업률(계절조정)",u:"%",d:1,s:"ECOS",z:.12,end:"2026.10",a:"2016.1:3.7,2019.6:3.9,2021.1:5,2022.6:2.9,2024.6:2.8,2026.10:2.7"},
+{id:"er",c:4,n:"고용률(15~64세)",u:"%",d:1,s:"ECOS",z:.15,end:"2026.10",a:"2016.1:66.1,2019.6:66.8,2021.1:64.3,2023.6:69.6,2026.10:70.1"},
+{id:"jb",c:4,n:"취업자 증감(전년동월비)",u:"만명",d:1,s:"ECOS",z:6,end:"2026.10",a:"2016.1:30,2018.8:0.3,2019.6:30,2021.1:-98,2022.5:93,2023.12:30,2024.12:-5,2025.6:15,2026.10:19"},
+{id:"ex",c:5,n:"총수출 증가율",u:"%",d:1,s:"관세청",z:3,end:"2026.10",a:"2016.1:-19,2016.12:6,2017.9:35,2019.6:-14,2020.4:-25,2021.5:46,2022.12:-10,2023.1:-16,2023.10:5,2024.6:5.6,2024.12:6.6,2025.6:4.3,2026.8:3,2026.9:2.6,2026.10:4.1"},
+{id:"semi",c:5,n:"반도체 수출 증가율",u:"%",d:1,s:"관세청",z:5,end:"2026.10",a:"2016.1:-10,2017.9:70,2018.9:28,2019.6:-25,2020.12:20,2021.9:25,2022.12:-29,2023.5:-36,2024.1:56,2024.6:50,2025.1:-3,2025.6:12,2025.11:8,2026.8:19.1,2026.9:18.1,2026.10:23.4"},
+{id:"mem",c:5,n:"메모리 수출 증가율",u:"%",d:1,s:"관세청",z:7,end:"2026.10",a:"2016.1:-15,2017.9:95,2019.6:-35,2021.9:30,2023.5:-55,2024.3:110,2024.12:25,2025.6:5,2025.10:-6,2025.11:-4.2,2025.12:2.5,2026.1:8.9,2026.2:12.4,2026.3:10.1,2026.4:15.3,2026.5:19.8,2026.6:24.6,2026.7:33,2026.8:27.4,2026.9:25.1,2026.10:31.6"},
+{id:"up",c:5,n:"메모리 수출 단가 대용치",u:"%",d:1,s:"관세청 가공",z:6,end:"2026.10",a:"2016.1:-10,2017.9:45,2019.6:-20,2021.9:12,2023.5:-45,2024.3:60,2025.6:-5,2026.10:18.9"},
+{id:"im",c:5,n:"총수입 증가율",u:"%",d:1,s:"관세청",z:3,end:"2026.10",a:"2016.1:-20,2017.6:20,2019.6:-11,2020.5:-21,2021.9:31,2022.6:20,2023.6:-11,2024.6:-2,2025.6:1,2026.10:1.8"},
+{id:"tb",c:5,n:"무역수지",u:"억$",d:1,s:"관세청",z:15,end:"2026.10",a:"2016.1:90,2018.6:60,2019.6:40,2022.6:-25,2022.12:-47,2023.6:11,2024.6:80,2025.6:90,2026.10:85"},
+{id:"ca",c:5,n:"경상수지",u:"억$",d:1,s:"ECOS",z:15,end:"2026.9",a:"2016.1:90,2018.6:80,2019.4:-4,2020.6:70,2022.4:-1,2022.10:-7,2023.6:58,2024.6:120,2025.6:140,2026.8:88,2026.9:102.4"},
+{id:"csi",c:6,n:"소비자심리지수",u:"",d:1,s:"ECOS",z:1.5,a:"2016.1:98,2017.11:112,2019.8:92.5,2020.4:70.8,2021.6:111,2022.9:88.8,2023.6:100.7,2024.12:88.4,2025.6:108.7,2026.11:104.5"},
+{id:"bsi",c:6,n:"제조업 업황 BSI",u:"",d:0,s:"ECOS",z:2,a:"2016.1:70,2017.6:80,2020.4:51,2021.6:99,2023.1:66,2024.12:70,2026.11:76"},
+{id:"hp",c:6,n:"주택매매가격 상승률",u:"%",d:1,s:"ECOS",z:.3,a:"2016.1:1,2019.6:-1.5,2021.10:10.1,2023.4:-7.5,2024.12:0,2025.9:0.6,2026.11:1.3"}];
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;const ga=()=>{let u=0;for(let k=0;k<6;k++)u+=rnd();return u-3};
+const V={},M={};
+D.forEach(d=>{M[d.id]=d;if(d.dv)return;const A=d.a.split(",").map(p=>{const[k,v]=p.split(":");return[ix(k),+v]}),S=new Set(A.map(a=>a[0])),E=ix(d.end||E0),v=new Array(N).fill(null);let e=0;
+for(let i=0;i<=E;i++){let x;if(d.st){x=A[0][1];for(const a of A)if(a[0]<=i)x=a[1]}else{const j=A.findIndex(a=>a[0]>=i);if(j===0)x=A[0][1];else if(j<0)x=A[A.length-1][1];else{const[i0,v0]=A[j-1],[i1,v1]=A[j];x=v0+(v1-v0)*(i-i0)/(i1-i0)}}
+e=.75*e+.5*ga();if(d.z&&!S.has(i))x+=e*d.z*Math.min(1,(E-i)/6);if(d.q&&i%3!==2)continue;v[i]=+x.toFixed(d.d)}V[d.id]=v});
+V.spr=V.ktb3.map((a,i)=>a==null?null:Math.round((V.ktb10[i]-a)*100));
+V.corp=V.ktb3.map((a,i)=>a==null?null:+(a+V.cred[i]/100).toFixed(2));
+const cu=u=>u==="%"?"%p":u;
+const f=(x,d)=>x==null?"—":x.toLocaleString("ko-KR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fs=(x,d,u)=>x==null?"—":(x>0?"+":x<0?"−":"")+f(Math.abs(x),d)+(u?" "+u:"");
+const last=id=>{const v=V[id];for(let i=N-1;i>=0;i--)if(v[i]!=null)return i;return-1};
+const COL=["var(--acc)","var(--b)"];
+const st={sel:["semi","usd"],r:5,cur:null};let G=null;
+
+$("#pre").innerHTML=[["반도체 수출 vs 원/달러","semi","usd"],["메모리 수출 vs 단가","mem","up"],["기준금리 vs 국고3년","base","ktb3"],["물가 vs 근원물가","cpi","core"],["선행 vs 동행지수","cli","cci"],["장단기 vs 신용 스프레드","spr","cred"]].map(p=>`<button class="btn" data-a="${p[1]}" data-b="${p[2]}">${p[0]}</button>`).join("");
+$("#pre").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.sel=[b.dataset.a,b.dataset.b];st.cur=null;up()};
+$("#cats").innerHTML=CATS.map((c,k)=>`<div class="cat">${c}</div><div class="seg">${D.filter(d=>d.c===k).map(d=>`<button class="btn" data-id="${d.id}" aria-pressed="false">${d.n}</button>`).join("")}</div>`).join("");
+$("#cats").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.id,k=st.sel.indexOf(id);if(k>=0){if(st.sel.length>1)st.sel.splice(k,1)}else if(st.sel.length<2)st.sel.push(id);else st.sel[1]=id;up()};
+$("#rng").innerHTML=[[1,"1년"],[3,"3년"],[5,"5년"],[10,"10년"],[0,"전체"]].map(r=>`<button class="btn" data-r="${r[0]}" aria-pressed="false">${r[1]}</button>`).join("");
+$("#rng").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.r=+b.dataset.r;st.cur=null;up()};
+
+const nice=x=>{const p=10**Math.floor(Math.log10(x)),m=x/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+const svg=$("#esvg"),fig=$("#efig"),tip=$("#etip");
+function draw(){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const sm=W<520,S=st.sel.map(id=>M[id]),two=S.length>1,same=two&&S[0].u===S[1].u;
+const s0=st.r?N-12*st.r:0,e1=N-1,p={l:sm?44:54,r:two&&!same?(sm?44:54):14,t:14,b:28},w=W-p.l-p.r,h=H-p.t-p.b;
+const X=i=>p.l+(i-s0)/(e1-s0)*w;
+const dom=ids=>{let lo=1/0,hi=-1/0;ids.forEach(id=>V[id].slice(s0).forEach(x=>{if(x!=null){lo=Math.min(lo,x);hi=Math.max(hi,x)}}));const pd=(hi-lo)*.08||1;return[lo-pd,hi+pd]};
+const Ds=same?[dom(st.sel),dom(st.sel)]:st.sel.map(id=>dom([id]));
+const Y=(k,x)=>p.t+h*(1-(x-Ds[k][0])/(Ds[k][1]-Ds[k][0]));
+let o="";
+const tk=k=>{const[lo,hi]=Ds[k],sp=nice((hi-lo)/(sm?4:6)),t=[];for(let x=Math.ceil(lo/sp)*sp;x<=hi;x+=sp)t.push(+x.toFixed(6));return[t,sp]};
+const[t0,sp0]=tk(0),dg=sp=>sp>=1?0:sp>=.1?1:2;
+t0.forEach(x=>{const y=Y(0,x);o+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y}" y2="${y}" style="stroke:var(--rule);stroke-width:${x===0?1.6:1}"/><text x="${p.l-6}" y="${y+4}" font-size="11" text-anchor="end" style="fill:${two&&!same?COL[0]:"var(--mute)"}">${f(x,dg(sp0))}</text>`});
+if(two&&!same){const[t1,sp1]=tk(1);t1.forEach(x=>{o+=`<text x="${W-p.r+6}" y="${Y(1,x)+4}" font-size="11" style="fill:${COL[1]}">${f(x,dg(sp1))}</text>`})}
+const yrs=Math.round((e1-s0)/12),stp=sm?(yrs>6?3:yrs>3?2:1):(yrs>8?2:1);
+for(let i=s0;i<=e1;i++){if(st.r===1?i%3===0:i%12===0&&(Math.floor(i/12)%stp===0)){const t=st.r===1?`${i%12+1}월`:`${2016+i/12}`;o+=`<line x1="${X(i)}" x2="${X(i)}" y1="${p.t+h}" y2="${p.t+h+4}" style="stroke:var(--mute)"/><text x="${X(i)}" y="${H-8}" font-size="11" text-anchor="middle" style="fill:var(--mute)">${t}</text>`}}
+S.forEach((d,k)=>{let pt="";for(let i=s0;i<=e1;i++){const x=V[d.id][i];if(x!=null)pt+=`${X(i).toFixed(1)},${Y(k,x).toFixed(1)} `}
+o+=`<polyline fill="none" points="${pt}" style="stroke:${COL[k]};stroke-width:2.2;stroke-linejoin:round${d.st?";":""}"/>`;
+const L=last(d.id);o+=`<circle cx="${X(L)}" cy="${Y(k,V[d.id][L])}" r="3.5" style="fill:${COL[k]}"/>`;if(d.q)for(let i=s0;i<=e1;i++){const x=V[d.id][i];if(x!=null)o+=`<circle cx="${X(i)}" cy="${Y(k,x)}" r="2" style="fill:${COL[k]}"/>`}});
+if(st.cur!=null){const c=st.cur;o+=`<line x1="${X(c)}" x2="${X(c)}" y1="${p.t}" y2="${p.t+h}" style="stroke:var(--ink);stroke-dasharray:3 3"/>`;
+S.forEach((d,k)=>{const x=V[d.id][c];if(x!=null)o+=`<circle cx="${X(c)}" cy="${Y(k,x)}" r="4.5" style="fill:var(--bg);stroke:${COL[k]};stroke-width:2"/>`});
+tip.textContent="";const hd=document.createElement("b");hd.textContent=lab(c);tip.append(hd);S.forEach((d,k)=>{const r=document.createElement("div");r.textContent=`${k?"B":"A"} ${d.n}: ${f(V[d.id][c],d.d)}${d.u&&V[d.id][c]!=null?" "+d.u:""}`;r.style.borderLeft=`3px solid ${COL[k]}`;r.style.paddingLeft="6px";tip.append(r)});
+tip.style.display="block";const tw=tip.offsetWidth;tip.style.left=(X(c)+12+tw>W?X(c)-12-tw:X(c)+12)+"px"}else tip.style.display="none";
+svg.innerHTML=o;G={s0,e1,p,w}}
+const at=cx=>{const r=svg.getBoundingClientRect();return Math.max(G.s0,Math.min(G.e1,Math.round(G.s0+(cx-r.left-G.p.l)/G.w*(G.e1-G.s0))))};
+svg.addEventListener("pointermove",e=>{if(!G)return;st.cur=at(e.clientX);draw()});
+svg.addEventListener("pointerleave",()=>{st.cur=null;draw()});
+fig.addEventListener("keydown",e=>{if(!G||!/Arrow(Left|Right)/.test(e.key))return;e.preventDefault();st.cur=st.cur==null?G.e1:Math.max(G.s0,Math.min(G.e1,st.cur+(e.key==="ArrowLeft"?-1:1)));draw()});
+fig.addEventListener("blur",()=>{st.cur=null;draw()});
+
+function stats(){$("#stats").innerHTML=st.sel.map((id,k)=>{const d=M[id],v=V[id],L=last(id),x=v[L];let pv=null;for(let i=L-1;i>=0;i--)if(v[i]!=null){pv=v[i];break}
+const ya=v[L-12],all=v.filter(a=>a!=null),pc=Math.round(all.filter(a=>a<=x).length/all.length*100),u=cu(d.u);
+return`<div class="st" style="border-color:${COL[k]}"><span style="color:var(--mute);font-size:13px">${k?"B":"A"} · ${d.n}</span><br><b>${f(x,d.d)}</b> <span style="color:var(--mute)">${d.u}</span>
+<dl><dt>기준</dt><dd>${lab(L)}${d.q?" (분기)":""}</dd><dt>${d.q?"전분기":"전월"} 대비</dt><dd>${fs(pv==null?null:x-pv,d.d,u)}</dd><dt>1년 전 대비</dt><dd>${fs(ya==null?null:x-ya,d.d,u)}</dd><dt>2016년 이후 백분위</dt><dd>${pc}</dd><dt>출처</dt><dd>${d.s}</dd></dl></div>`}).join("")}
+
+const spark=id=>{const v=V[id],s0=N-60,pts=[];let lo=1/0,hi=-1/0;for(let i=s0;i<N;i++)if(v[i]!=null){lo=Math.min(lo,v[i]);hi=Math.max(hi,v[i])}
+for(let i=s0;i<N;i++)if(v[i]!=null)pts.push(`${((i-s0)/59*100).toFixed(1)},${(28-(v[i]-lo)/((hi-lo)||1)*26).toFixed(1)}`);return`<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline fill="none" points="${pts.join(" ")}" style="stroke:var(--acc);stroke-width:1.5" vector-effect="non-scaling-stroke"/></svg>`};
+$("#grid").innerHTML=D.map(d=>{const v=V[d.id],L=last(d.id);let pv=null;for(let i=L-1;i>=0;i--)if(v[i]!=null){pv=v[i];break}const ch=v[L]-pv;
+return`<button class="sp" data-id="${d.id}"><span class="sn">${d.n}</span><span class="sv">${f(v[L],d.d)}${d.u?" "+d.u:""}</span><span class="sc ${ch>0?"up":ch<0?"dn":""}">${fs(ch,d.d,"")}</span>${spark(d.id)}</button>`}).join("");
+$("#grid").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.sel=[b.dataset.id];st.cur=null;up();$("#explore").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})};
+
+function up(){document.querySelectorAll("#cats button").forEach(b=>{const k=st.sel.indexOf(b.dataset.id);b.setAttribute("aria-pressed",k>=0);b.innerHTML=(k>=0?`<em style="background:${COL[k]}">${k?"B":"A"}</em>`:"")+M[b.dataset.id].n});
+document.querySelectorAll("#rng button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r===st.r));stats();draw()}
+const ro2=new ResizeObserver(draw);ro2.observe(svg);up();
+}</script>
+</body>
+</html>

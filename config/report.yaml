@@ -1,0 +1,32 @@
+# 보고서 실행 설정
+publish_weekday: 5          # 토요일(월=0)
+timezone: Asia/Seoul
+models:
+  writer: claude-opus-5-5   # 환경변수 WRITER_MODEL 이 우선
+  critic: claude-sonnet-5-5 # 환경변수 CRITIC_MODEL 이 우선
+max_tokens: 4000
+
+# 섹션별 글자 수 상한(공백 포함, 각주 제외). verify가 검사한다.
+length_limits:
+  review: 1200
+  macro: 2200
+  sector: 900      # 최대 5문장 규칙은 별도 검사
+  deep: 3200
+  risk: 1200
+  summary: 900
+
+sector_max_sentences: 5
+
+# KRX 이력 범위
+history_weeks: 56            # 52주 z-score + 4주 상대수익률
+valuation_history_years: 10  # 심층 섹터 PBR/PER 분포 기간(분기 말 시점)
+
+# 핵심 소스: 이 중 2개 이상 동시 실패 시 발행 중단
+critical_sources: [ecos, krx]
+
+forbidden_words: [목표주가, 목표 주가, 매수, 매도, 확실히, 반드시 오를, 반드시 내릴, 추천 종목, 강력 추천]
+
+disclaimer: >-
+  이 보고서는 정보 제공용이며 투자 권유가 아니다. 특정 종목의 매수·매도 의견이나 목표주가를 제시하지 않는다.
+attribution: >-
+  자료: 한국거래소(KRX 통계정보), 한국은행 ECOS, 관세청, 금융감독원 DART. 가공·해석은 본 사이트의 책임이며, 원천 데이터는 게시하지 않는다.

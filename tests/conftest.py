@@ -1,0 +1,44 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+FIX = Path(__file__).parent / "fixtures"
+sys.path.insert(0, str(FIX))
+
+
+class Resp:
+    def __init__(self, status=200, text="", content=b""):
+        self.status_code, self.text, self.content = status, text, content
+
+    def json(self):
+        return json.loads(self.text)
+
+
+class Stub:
+    """정해진 응답을 순서대로(또는 마지막 것을 반복) 돌려주는 세션. 네트워크 없음."""
+
+    def __init__(self, *responses):
+        self.responses, self.urls = list(responses), []
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        self.urls.append((url, params, headers))
+        return self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
+
+
+def fixture(name: str, status: int = 200) -> Resp:
+    return Resp(status, (FIX / name).read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def stub(monkeypatch):
+    from kraw.sources import Http
+
+    def install(*responses):
+        s = Stub(*responses)
+        monkeypatch.setattr(Http, "session", s)
+        monkeypatch.setattr(Http, "sleep", staticmethod(lambda x: None))
+        return s
+
+    return install

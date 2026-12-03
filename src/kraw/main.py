@@ -1,0 +1,294 @@
+"""CLI: run / dry-run / doctor / sectors / render.
+
+파이프라인: fetch → compute → write → verify → render (단일 선형).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import yaml
+
+from . import compute, render
+from .factsheet import FactSheet
+from .sources import Http, customs, dart, ecos, krx
+from .verify import summarize
+
+ROOT = Path(__file__).resolve().parents[2]
+REPORTS, SITE = ROOT / "reports", ROOT / "site"
+KST = timezone(timedelta(hours=9))
+KEYS = ["ECOS_API_KEY", "KRX_API_KEY", "DART_API_KEY", "DATA_GO_KR_KEY", "ANTHROPIC_API_KEY"]
+
+
+def load_cfg() -> tuple[dict, dict, dict]:
+    rd = lambda n: yaml.safe_load((ROOT / "config" / n).read_text(encoding="utf-8"))  # noqa: E731
+    return rd("series.yaml"), rd("sectors.yaml"), rd("report.yaml")
+
+
+def data_date_for(run_day: date) -> date:
+    d = run_day - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
+def week_of(d: date) -> str:
+    y, w, _ = d.isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def previous(week: str, reports_dir: Path = REPORTS) -> tuple[FactSheet | None, list]:
+    dirs = sorted(p for p in reports_dir.glob("*-W*") if p.name < week and (p / "factsheet.json").exists())
+    if not dirs:
+        return None, []
+    p = dirs[-1]
+    th = json.loads((p / "thesis.json").read_text(encoding="utf-8")) if (p / "thesis.json").exists() else []
+    return FactSheet.load(p / "factsheet.json"), th
+
+
+# ───────────────────────── fetch ─────────────────────────
+def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path = REPORTS, log=print) -> compute.Inputs:
+    env = os.environ.get
+    week = week_of(dd)
+    prev_fs, prev_th = previous(week, reports_dir)
+    inp = compute.Inputs(series_cfg, sectors_cfg, dd, week, prev=prev_fs, prev_thesis=prev_th)
+    start = date(int(series_cfg["start"][:4]) - 1, 1, 1)
+    for c in series_cfg["series"]:
+        if c["source"] == "ecos":
+            inp.ecos[c["id"]] = r = ecos.fetch(env("ECOS_API_KEY", ""), c["stat"], c["cycle"], c["items"], start, dd)
+            if not r.ok:
+                log(f"  ECOS {c['id']}: {r.error}")
+    hs = {c["hs"] for c in series_cfg["series"] if c["source"] == "customs"}
+    hs |= {d["export_hs"][k] for d in sectors_cfg["deep"] for k in ("total", "detail")}
+    for h in sorted(hs):
+        inp.customs[h] = r = customs.fetch(env("DATA_GO_KR_KEY", ""), h, start, dd)
+        if not r.ok:
+            log(f"  관세청 {h}: {r.error}")
+    weeks = [dd - timedelta(weeks=i) for i in range(report_cfg["history_weeks"] + 1)]
+    ytd = [date(dd.year - 1, 12, 31)]
+    inp.krx_idx = krx.fetch_panel(env("KRX_API_KEY", ""), weeks + ytd, "index")
+    years = report_cfg["valuation_history_years"]
+    qends = [date(y, m, 1) - timedelta(days=1) for y in range(dd.year - years, dd.year + 1) for m in (1, 4, 7, 10)
+             if date(y, m, 1) - timedelta(days=1) < dd - timedelta(days=7 * report_cfg["history_weeks"])]
+    inp.krx_stk = krx.fetch_panel(env("KRX_API_KEY", ""), weeks + qends, "stock")
+    codes = [s["code"] for d in sectors_cfg["deep"] for s in d["stocks"]]
+    inp.dart = dart.fetch(env("DART_API_KEY", ""), codes, list(range(max(2015, dd.year - years - 1), dd.year + 1)))
+    for n, r in (("KRX 업종", inp.krx_idx), ("KRX 종목", inp.krx_stk), ("DART", inp.dart)):
+        log(f"  {n}: {'ok' if r.ok else r.error}")
+    return inp
+
+
+def critical_failure(inp: compute.Inputs) -> list[str]:
+    failed = []
+    if not any(r.ok for r in inp.ecos.values()):
+        failed.append("ecos")
+    if not inp.krx_idx or not inp.krx_idx.ok:
+        failed.append("krx")
+    return failed
+
+
+# ───────────────────────── run ─────────────────────────
+def run(args) -> int:
+    series_cfg, sectors_cfg, report_cfg = load_cfg()
+    now = datetime.now(KST)
+    dd = date.fromisoformat(args.date) if args.date else data_date_for(now.date())
+    week = args.week if args.week and args.week != "auto" else week_of(dd)
+    out = REPORTS / week if not args.out else Path(args.out) / week
+    print(f"[kraw] {week} · 데이터 기준 {dd} · {'모의 API' if args.fake_api else '실제 API'}")
+    print("[1/5] fetch")
+    inp = fetch_all(series_cfg, sectors_cfg, report_cfg, dd, out.parent)
+    inp.week = week
+    crit = critical_failure(inp)
+    if len(crit) >= 2:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "abort.json").write_text(json.dumps({"failed": crit, "at": now.isoformat()}, ensure_ascii=False), encoding="utf-8")
+        print(f"[kraw] 핵심 소스 동시 실패 {crit} → 발행 중단")
+        return 2
+    print("[2/5] compute")
+    fs, explorer = compute.build(inp)
+    print(f"  Fact {len(fs.facts)}개 (결측 {sum(f.kind == 'missing' for f in fs.facts)})")
+    print("[3/5] write")
+    from .writer import LLM, models, write_report
+
+    wm, cm = models()
+    if args.mock_llm or not os.environ.get("ANTHROPIC_API_KEY"):
+        if not args.mock_llm:
+            print("  ANTHROPIC_API_KEY 없음 → 모의 LLM 사용")
+        from .mockllm import MockLLM
+
+        writer = critic = MockLLM(fs)
+        wm = cm = "mock-llm"
+    else:
+        writer, critic = LLM(wm), LLM(cm, max_tokens=4000)
+    wr = write_report(fs, report_cfg, sectors_cfg, writer, critic)
+    for line in wr.log:
+        print("  " + line)
+    print("[4/5] verify")
+    vs = summarize(wr.checks)
+    vs["critic_applied"] = wr.critic_applied
+    print(f"  {'통과' if vs['ok'] else '경고'} · 숫자 대조 {vs['numbers_ok']}/{vs['numbers_checked']}")
+    out.mkdir(parents=True, exist_ok=True)
+    fs.save(out / "factsheet.json")
+    (out / "report.md").write_text(render.sections_to_md(wr.sections), encoding="utf-8")
+    (out / "thesis.json").write_text(json.dumps(wr.thesis, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "verify.json").write_text(json.dumps(vs, ensure_ascii=False, indent=1), encoding="utf-8")
+    meta = {"week": week, "data_date": dd.isoformat(), "generated": now.strftime("%Y-%m-%d %H:%M KST"),
+            "writer": wm, "critic": cm, "mock_data": bool(args.fake_api), "mock_llm": wm == "mock-llm"}
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("[5/5] render")
+    site = Path(args.site) if args.site else SITE
+    render.build_site(out.parent, site, explorer, report_cfg)
+    print(f"[kraw] 완료 → {out} · {site / 'index.html'}")
+    return 0
+
+
+def dry_run(args) -> int:
+    """모의 API(합성 데이터) + 모의 LLM으로 전체 파이프라인. 결과는 임시 경로(.dryrun/)에만 쓴다."""
+    sys.path.insert(0, str(ROOT / "tests" / "fixtures"))
+    from fake_api import TODAY, FakeSession  # type: ignore
+
+    Http.session = FakeSession(date.fromisoformat(args.date) if args.date else TODAY)
+    Http.sleep = staticmethod(lambda s: None)
+    for k in KEYS[:4]:
+        os.environ.setdefault(k, "dry-run-fake-key")
+    args.fake_api = True
+    args.mock_llm = args.mock_llm or not os.environ.get("ANTHROPIC_API_KEY")
+    args.date = args.date or TODAY.isoformat()
+    args.out = args.out or str(ROOT / ".dryrun" / "reports")
+    args.site = args.site or str(ROOT / ".dryrun" / "site")
+    return run(args)
+
+
+# ───────────────────────── doctor ─────────────────────────
+def doctor(args) -> int:
+    """모든 키·엔드포인트·코드·업종명을 실제 호출로 점검. API 변경을 보고서 실패 전에 발견한다."""
+    series_cfg, sectors_cfg, report_cfg = load_cfg()
+    env = os.environ.get
+    lines, bad = ["# kraw doctor", "", f"점검 시각: {datetime.now(KST):%Y-%m-%d %H:%M KST}", "", "## 키"], 0
+    for k in KEYS:
+        ok = bool(env(k))
+        bad += not ok
+        lines.append(f"- {'✅' if ok else '❌'} `{k}` {'등록됨' if ok else '없음 — SETUP.md 참고'}")
+    dd = data_date_for(datetime.now(KST).date())
+    lines += ["", "## ECOS 통계코드"]
+    if env("ECOS_API_KEY"):
+        for c in series_cfg["series"]:
+            if c["source"] != "ecos":
+                continue
+            r = ecos.fetch(env("ECOS_API_KEY"), c["stat"], c["cycle"], c["items"], dd - timedelta(days=400), dd)
+            bad += not r.ok
+            lines.append(f"- {'✅' if r.ok else '❌'} {c['id']} {c['stat']}/{'/'.join(c['items'])}: "
+                         + (f"최신 {r.as_of}" if r.ok else r.error))
+    else:
+        lines.append("- ⏭ 키 없음")
+    lines += ["", "## KRX 업종명 매핑"]
+    if env("KRX_API_KEY"):
+        try:
+            names = krx.index_names(env("KRX_API_KEY"), dd)
+            want = [sectors_cfg["benchmark"]["krx_name"]] + [s["krx_name"] for s in sectors_cfg["sectors"]]
+            miss = [w for w in want if w not in names]
+            bad += bool(miss) or not names
+            lines.append(f"- 응답 지수 {len(names)}개, 매핑 불일치 {len(miss)}개 {miss if miss else ''}")
+            stk = krx.fetch_panel(env("KRX_API_KEY"), [dd], "stock")
+            codes = [s["code"] for d in sectors_cfg["deep"] for s in d["stocks"]]
+            have = set(stk.data["code"]) if stk.ok else set()
+            miss_s = [c for c in codes if c not in have]
+            bad += bool(miss_s)
+            lines.append(f"- 유가증권 일별매매: {'ok' if stk.ok else stk.error}; 심층 종목 중 미확인 {miss_s}")
+        except Exception as e:  # noqa: BLE001
+            bad += 1
+            lines.append(f"- ❌ {str(e).replace(env('KRX_API_KEY'), '***')}")
+    else:
+        lines.append("- ⏭ 키 없음")
+    lines += ["", "## DART"]
+    if env("DART_API_KEY"):
+        codes = [s["code"] for d in sectors_cfg["deep"] for s in d["stocks"]]
+        r = dart.fetch(env("DART_API_KEY"), codes, [dd.year - 1])
+        bad += not r.ok or bool(r.error)
+        lines.append(f"- {'✅' if r.ok else '❌'} fnlttMultiAcnt {dd.year - 1}: {r.error or 'ok'}")
+    else:
+        lines.append("- ⏭ 키 없음")
+    lines += ["", "## 관세청 HS"]
+    if env("DATA_GO_KR_KEY"):
+        for h in sorted({d["export_hs"][k] for d in sectors_cfg["deep"] for k in ("total", "detail")}):
+            r = customs.fetch(env("DATA_GO_KR_KEY"), h, dd - timedelta(days=120), dd)
+            bad += not r.ok
+            lines.append(f"- {'✅' if r.ok else '❌'} HS {h}: " + (f"최신 {r.as_of}" if r.ok else r.error))
+    else:
+        lines.append("- ⏭ 키 없음")
+    lines += ["", "## Anthropic"]
+    if env("ANTHROPIC_API_KEY"):
+        from .writer import models
+
+        try:
+            import anthropic
+
+            cl = anthropic.Anthropic()
+            for m in models():
+                cl.models.retrieve(m)
+                lines.append(f"- ✅ 모델 `{m}` 사용 가능")
+        except Exception as e:  # noqa: BLE001
+            bad += 1
+            lines.append(f"- ❌ {type(e).__name__}: {str(e)[:200]}")
+    else:
+        lines.append("- ⏭ 키 없음")
+    lines += ["", f"**결과: {'정상' if not bad else f'문제 {bad}건'}**"]
+    text = "\n".join(lines)
+    print(text)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    return 1 if bad else 0
+
+
+def sectors(args) -> int:
+    """KRX 응답의 지수명 전체를 저장하고 sectors.yaml과 대조한다(업종명은 하드코딩하지 않는다)."""
+    _, sectors_cfg, _ = load_cfg()
+    dd = data_date_for(datetime.now(KST).date())
+    names = krx.index_names(os.environ.get("KRX_API_KEY", ""), dd)
+    if not names:
+        print("KRX 응답 없음 (KRX_API_KEY 확인)")
+        return 1
+    p = ROOT / "config" / "krx_index_names.yaml"
+    p.write_text(f"# KRX kospi_dd_trd 응답의 IDX_NM 전체 ({dd} 기준, `python -m kraw sectors`로 생성)\n"
+                 + yaml.safe_dump(names, allow_unicode=True), encoding="utf-8")
+    want = [sectors_cfg["benchmark"]["krx_name"]] + [s["krx_name"] for s in sectors_cfg["sectors"]]
+    print(f"저장: {p} ({len(names)}개)\n일치하지 않는 sectors.yaml 업종명: {[w for w in want if w not in names]}")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="kraw", description="한국 주간 전략 보고서")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("run", "dry-run"):
+        p = sub.add_parser(name)
+        p.add_argument("--week", default="auto")
+        p.add_argument("--date", help="데이터 기준일 YYYY-MM-DD (기본: 실행일 직전 평일)")
+        p.add_argument("--mock-llm", action="store_true")
+        p.add_argument("--out")
+        p.add_argument("--site")
+    d = sub.add_parser("doctor")
+    d.add_argument("--out")
+    sub.add_parser("sectors")
+    r = sub.add_parser("render", help="reports/에서 사이트만 다시 생성(탐색기 제외)")
+    r.add_argument("--site")
+    a = ap.parse_args(argv)
+    if a.cmd == "run":
+        a.fake_api = False
+        return run(a)
+    if a.cmd == "dry-run":
+        return dry_run(a)
+    if a.cmd == "doctor":
+        return doctor(a)
+    if a.cmd == "sectors":
+        return sectors(a)
+    _, _, report_cfg = load_cfg()
+    render.build_site(REPORTS, Path(a.site) if a.site else SITE, None, report_cfg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

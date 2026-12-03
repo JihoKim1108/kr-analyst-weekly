@@ -1,0 +1,28 @@
+[project]
+name = "kr-analyst-weekly"
+version = "0.1.0"
+description = "한국 경제지표·주식시장 섹터 주간 전략 보고서 자동 생성"
+requires-python = ">=3.11"
+dependencies = [
+  "requests>=2.31",
+  "pandas>=2.2",
+  "numpy>=1.26",
+  "pydantic>=2.6",
+  "pyyaml>=6",
+  "jinja2>=3.1",
+  "markdown>=3.5",
+  "anthropic>=0.75",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

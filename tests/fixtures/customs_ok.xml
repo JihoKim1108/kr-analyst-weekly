@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items>
+<item><balPayments>100</balPayments><expDlr>1000</expDlr><expWgt>10</expWgt><hsCd>8542</hsCd><impDlr>900</impDlr><impWgt>9</impWgt><statKor>전자집적회로</statKor><year>2026.01</year></item>
+<item><balPayments>100</balPayments><expDlr>1200</expDlr><expWgt>10</expWgt><hsCd>8542</hsCd><impDlr>900</impDlr><impWgt>9</impWgt><statKor>전자집적회로</statKor><year>2026.02</year></item>
+<item><balPayments>200</balPayments><expDlr>2200</expDlr><expWgt>20</expWgt><hsCd>-</hsCd><impDlr>1800</impDlr><impWgt>18</impWgt><statKor>-</statKor><year>총계</year></item>
+</items><numOfRows>10</numOfRows><pageNo>1</pageNo><totalCount>3</totalCount></body></response>

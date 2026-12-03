@@ -1,0 +1,100 @@
+# 경제지표 정의 — 탐색기(macro_series.json)와 Fact Sheet(M Fact)의 단일 출처.
+# 여기에 항목을 추가하면 탐색기·Fact Sheet에 자동 반영된다.
+#
+# 필드
+#   id        내부 키 (탐색기 버튼·프리셋에서 사용)
+#   name      표시 이름 / cat 분류 / unit 단위 / digits 표시 소수 자리
+#   source    ecos | customs | derived
+#   stat, cycle, items   ECOS 통계표코드·주기(D/M/Q)·항목코드(ITEM_CODE1[, ITEM_CODE2])
+#   hs        관세청 HS 코드
+#   transform level | yoy(전년동기비 %) | yoy_diff(전년동월 대비 차, scale 적용) | scale
+#   scale     값에 곱할 계수 (단위 환산)
+#   agg       일별 계열의 월 집계: mean(월평균) | last(월말)
+#   fact      Fact ID (있으면 매주 Fact Sheet에 들어감)
+#   verified  true = 실제 API 호출로 코드·응답을 확인함 / false = 문서 기반, doctor 검증 대기
+#   how       확인 방법
+#
+# ECOS 코드는 2026-12-03 ECOS Open API(sample 키)로 StatisticTableList → StatisticItemList →
+# StatisticSearch 순으로 조회해 실제 값이 돌아오는 것을 확인했다.
+# 관세청 HS 계열은 인증키가 없어 응답 검증을 못 했다(verified: false). doctor가 키 등록 후 검증한다.
+
+start: "2016-01"
+
+series:
+  # ── 금리·통화 ─────────────────────────────────────────
+  - {id: base, name: 기준금리, cat: 금리·통화, unit: "%", digits: 2, source: ecos, stat: 722Y001, cycle: D, items: ["0101000"], transform: level, agg: last, fact: M01,
+     verified: true, how: "StatisticItemList 722Y001 → 0101000 한국은행 기준금리(D/M/Q)"}
+  - {id: ktb3, name: 국고채 3년, cat: 금리·통화, unit: "%", digits: 2, source: ecos, stat: 817Y002, cycle: D, items: ["010200000"], transform: level, agg: mean, fact: M02,
+     verified: true, how: "StatisticItemList 817Y002 → 010200000 국고채(3년), 20261203 값 3.766 확인"}
+  - {id: ktb10, name: 국고채 10년, cat: 금리·통화, unit: "%", digits: 2, source: ecos, stat: 817Y002, cycle: D, items: ["010210000"], transform: level, agg: mean, fact: M03,
+     verified: true, how: "StatisticItemList 817Y002 → 010210000 국고채(10년)"}
+  - {id: spr, name: "장단기 스프레드(10Y−3Y)", cat: 금리·통화, unit: bp, digits: 0, source: derived, formula: "(ktb10 - ktb3) * 100", fact: M04,
+     verified: true, how: "가공: 국고채 10년 − 3년 (일별 계산 후 월평균)"}
+  - {id: corp, name: "회사채 AA− 3년", cat: 금리·통화, unit: "%", digits: 2, source: ecos, stat: 817Y002, cycle: D, items: ["010300000"], transform: level, agg: mean,
+     verified: true, how: "StatisticItemList 817Y002 → 010300000 회사채(3년, AA-), 20261203 값 4.431 확인"}
+  - {id: cred, name: "신용스프레드(AA− − 국고 3년)", cat: 금리·통화, unit: bp, digits: 0, source: derived, formula: "(corp - ktb3) * 100",
+     verified: true, how: "가공: 회사채 AA− 3년 − 국고채 3년"}
+  - {id: m2, name: M2 증가율, cat: 금리·통화, unit: "%", digits: 1, source: ecos, stat: 161Y006, cycle: M, items: ["BBHA00"], transform: yoy,
+     verified: true, how: "161Y006 M2(평잔, 원계열) BBHA00 잔액의 전년동월비 가공"}
+  - {id: hh, name: 가계대출 증가율, cat: 금리·통화, unit: "%", digits: 1, source: ecos, stat: 151Y002, cycle: M, items: ["1110000"], transform: yoy,
+     verified: true, how: "151Y002 예금취급기관 가계대출 1110000 잔액의 전년동월비 가공"}
+  # ── 환율 ─────────────────────────────────────────────
+  - {id: usd, name: 원/달러, cat: 환율, unit: 원, digits: 1, source: ecos, stat: 731Y001, cycle: D, items: ["0000001"], transform: level, agg: mean, fact: M05,
+     verified: true, how: "731Y001 → 0000001 원/미국달러(매매기준율), 20261203 값 1326.1 확인"}
+  - {id: jpy, name: 원/100엔, cat: 환율, unit: 원, digits: 1, source: ecos, stat: 731Y001, cycle: D, items: ["0000002"], transform: level, agg: mean, fact: M06,
+     verified: true, how: "731Y001 → 0000002 원/일본엔(100엔)"}
+  - {id: cny, name: 원/위안, cat: 환율, unit: 원, digits: 2, source: ecos, stat: 731Y001, cycle: D, items: ["0000053"], transform: level, agg: mean, fact: M07,
+     verified: true, how: "731Y001 → 0000053 원/위안(매매기준율, 2016-01-04~). 0000027은 2016-02 종료"}
+  - {id: vol, name: 원/달러 20일 변동성, cat: 환율, unit: "%", digits: 1, source: derived, formula: "vol20(usd)",
+     verified: true, how: "가공: 일별 로그수익률 20일 표준편차 × √252, 월말값"}
+  # ── 물가 ─────────────────────────────────────────────
+  - {id: cpi, name: 소비자물가 상승률, cat: 물가, unit: "%", digits: 1, source: ecos, stat: 901Y009, cycle: M, items: ["0"], transform: yoy, fact: M08,
+     verified: true, how: "901Y009 소비자물가지수 총지수(0)의 전년동월비 가공"}
+  - {id: core, name: 근원물가 상승률, cat: 물가, unit: "%", digits: 1, source: ecos, stat: 901Y010, cycle: M, items: ["QB"], transform: yoy, fact: M09,
+     verified: true, how: "901Y010 QB 농산물및석유류제외지수의 전년동월비 가공"}
+  - {id: ppi, name: 생산자물가 상승률, cat: 물가, unit: "%", digits: 1, source: ecos, stat: 404Y014, cycle: M, items: ["*AA"], transform: yoy,
+     verified: true, how: "404Y014 생산자물가지수 총지수(*AA)의 전년동월비 가공"}
+  - {id: exi, name: 기대인플레이션, cat: 물가, unit: "%", digits: 1, source: ecos, stat: 511Y003, cycle: M, items: ["FMB"], transform: level,
+     verified: true, how: "511Y003 FMB 향후1년 기대인플레이션율"}
+  # ── 경기·생산 ─────────────────────────────────────────
+  - {id: gdp, name: "실질 GDP 성장률(전년동기비)", cat: 경기·생산, unit: "%", digits: 1, source: ecos, stat: 200Y102, cycle: Q, items: ["10211"], transform: level,
+     verified: true, how: "200Y102 10211 GDP(실질, 원계열, 전년동기비), 2026Q3 값 확인. 분기 말 월에 표시"}
+  - {id: cli, name: 경기선행지수 순환변동치, cat: 경기·생산, unit: "", digits: 1, source: ecos, stat: 901Y067, cycle: M, items: ["I16E"], transform: level, fact: M10,
+     verified: true, how: "901Y067 I16E 선행지수순환변동치"}
+  - {id: cci, name: 경기동행지수 순환변동치, cat: 경기·생산, unit: "", digits: 1, source: ecos, stat: 901Y067, cycle: M, items: ["I16D"], transform: level, fact: M11,
+     verified: true, how: "901Y067 I16D 동행지수순환변동치"}
+  - {id: ip, name: 산업생산 증가율, cat: 경기·생산, unit: "%", digits: 1, source: ecos, stat: 901Y033, cycle: M, items: ["A00"], transform: yoy,
+     verified: true, how: "901Y033 A00 전산업생산지수(농림어업 제외)의 전년동월비 가공"}
+  - {id: rt, name: 소매판매 증가율, cat: 경기·생산, unit: "%", digits: 1, source: ecos, stat: 901Y100, cycle: M, items: ["G0", "T2"], transform: yoy,
+     verified: true, how: "901Y100 G0 총지수 / T2 불변지수의 전년동월비 가공"}
+  - {id: cx, name: 설비투자 증가율, cat: 경기·생산, unit: "%", digits: 1, source: ecos, stat: 901Y066, cycle: M, items: ["I15A"], transform: yoy,
+     verified: true, how: "901Y066 I15A 설비투자지수 원지수의 전년동월비 가공"}
+  # ── 고용 ─────────────────────────────────────────────
+  - {id: un, name: "실업률(계절조정)", cat: 고용, unit: "%", digits: 1, source: ecos, stat: 901Y027, cycle: M, items: ["I61BC", "I28B"], transform: level,
+     verified: true, how: "901Y027 I61BC 실업률 / I28B 계절조정"}
+  - {id: er, name: "고용률(15세 이상, 계절조정)", cat: 고용, unit: "%", digits: 1, source: ecos, stat: 901Y027, cycle: M, items: ["I61E", "I28B"], transform: level,
+     verified: true, how: "901Y027 I61E 고용률 / I28B 계절조정. ECOS에는 15~64세 고용률 항목이 없어 15세 이상으로 대체"}
+  - {id: jb, name: "취업자 증감(전년동월비)", cat: 고용, unit: 만명, digits: 1, source: ecos, stat: 901Y027, cycle: M, items: ["I61BA", "I28A"], transform: yoy_diff, scale: 0.1,
+     verified: true, how: "901Y027 I61BA 취업자(원계열, 천명)의 전년동월 대비 차 ÷ 10"}
+  # ── 무역·대외 ─────────────────────────────────────────
+  - {id: ex, name: 총수출 증가율, cat: 무역·대외, unit: "%", digits: 1, source: ecos, stat: 901Y118, cycle: M, items: ["T002"], transform: yoy, fact: M12,
+     verified: true, how: "901Y118 수출입 총괄 T002 수출금액(천불)의 전년동월비 가공. 관세청 통계의 ECOS 재수록본"}
+  - {id: im, name: 총수입 증가율, cat: 무역·대외, unit: "%", digits: 1, source: ecos, stat: 901Y118, cycle: M, items: ["T004"], transform: yoy,
+     verified: true, how: "901Y118 T004 수입금액의 전년동월비 가공"}
+  - {id: tb, name: 무역수지, cat: 무역·대외, unit: 억$, digits: 1, source: derived, formula: "(ex_level - im_level) / 100000",
+     verified: true, how: "가공: 901Y118 수출금액 − 수입금액 (천불 → 억달러)"}
+  - {id: semi, name: "반도체(HS 8542) 수출 증가율", cat: 무역·대외, unit: "%", digits: 1, source: customs, hs: "8542", transform: yoy, fact: M13,
+     verified: false, how: "공공데이터포털 관세청 품목별 수출입실적(Itemtrade) hsSgn=8542. 엔드포인트 존재만 확인(403, 미등록 키). 키 등록 후 doctor로 검증"}
+  - {id: mem, name: "메모리(HS 854232) 수출 증가율", cat: 무역·대외, unit: "%", digits: 1, source: customs, hs: "854232", transform: yoy, fact: M14,
+     verified: false, how: "관세청 품목별 수출입실적 hsSgn=854232. doctor 검증 대기"}
+  - {id: up, name: 메모리 수출 단가 대용치 증가율, cat: 무역·대외, unit: "%", digits: 1, source: derived, formula: "yoy(mem_value / mem_weight)",
+     verified: false, how: "가공: 관세청 수출금액 ÷ 수출중량의 전년동월비. 제품 구성 변화의 영향을 받으므로 실제 판가가 아님"}
+  - {id: ca, name: 경상수지, cat: 무역·대외, unit: 억$, digits: 1, source: ecos, stat: 301Y013, cycle: M, items: ["000000"], transform: scale, scale: 0.01, fact: M15,
+     verified: true, how: "301Y013 국제수지(BPM6) 000000 경상수지(백만달러) ÷ 100"}
+  # ── 심리·자산 ─────────────────────────────────────────
+  - {id: csi, name: 소비자심리지수, cat: 심리·자산, unit: "", digits: 1, source: ecos, stat: 511Y002, cycle: M, items: ["FME", "99988"], transform: level,
+     verified: true, how: "511Y002 FME 소비자심리지수 / 99988 전체"}
+  - {id: bsi, name: 제조업 업황 BSI(실적), cat: 심리·자산, unit: "", digits: 0, source: ecos, stat: 512Y013, cycle: M, items: ["C0000", "AA"], transform: level,
+     verified: true, how: "512Y013 기업경기조사(실적) C0000 제조업 / AA 업황실적BSI, 2026-11까지 갱신 확인"}
+  - {id: hp, name: "주택매매가격 상승률(KB)", cat: 심리·자산, unit: "%", digits: 1, source: ecos, stat: 901Y062, cycle: M, items: ["P63A"], transform: yoy,
+     verified: true, how: "901Y062 주택매매가격지수(KB) P63A 총지수의 전년동월비 가공"}

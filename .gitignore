@@ -1,0 +1,11 @@
+# KRX 원천 데이터는 절대 커밋하지 않는다(약관). 캐시·임시 저장도 금지.
+data/raw/
+site/
+.dryrun/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.env
+doctor_report.md

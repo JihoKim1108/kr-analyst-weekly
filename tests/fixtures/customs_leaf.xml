@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<response><header><resultCode>00</resultCode><resultMsg>NORMAL SERVICE.</resultMsg></header><body><items>
+<item><expDlr>600</expDlr><expWgt>2</expWgt><hsCd>8542321010</hsCd><year>2026.01</year></item>
+<item><expDlr>400</expDlr><expWgt>3</expWgt><hsCd>8542321020</hsCd><year>2026.01</year></item>
+</items></body></response>

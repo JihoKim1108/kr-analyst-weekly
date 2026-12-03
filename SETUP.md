@@ -14,15 +14,25 @@
 
 KRX 약관상 이 사이트는 **비상업적**으로만 운영해야 한다(광고·유료화 금지). README의 "라이선스·약관 준수 설계"를 한 번 읽는다.
 
-## 2. GitHub 저장소 준비
+## 2. 키를 로컬에 보관하고 GitHub Secrets에 등록
 
-1. GitHub에 새 저장소를 만들고 이 코드를 push 한다(공개 저장소여도 된다 — KRX 원천 데이터는 커밋되지 않는다).
-2. **Settings › Secrets and variables › Actions › Secrets** 에 위 5개를 같은 이름으로 등록한다.
+```bash
+cp .env.example .env        # .env 는 .gitignore 에 있어 커밋되지 않는다
+# .env 에 발급받은 키 5개를 채운다
+bash scripts/set_secrets.sh # .env 의 값을 GitHub Actions Secrets 로 등록(값은 출력하지 않음)
+```
+
+로컬에서 `python -m kraw run`/`doctor`를 돌리면 `.env`를 자동으로 읽는다.
+
+## 3. GitHub 저장소 설정
+
+1. (이미 완료) 저장소 https://github.com/JihoKim1108/kr-analyst-weekly
+2. 위 스크립트를 쓰지 않으면 **Settings › Secrets and variables › Actions › Secrets** 에 5개를 같은 이름으로 직접 등록한다.
 3. (선택) 같은 화면의 **Variables** 탭에 `WRITER_MODEL`, `CRITIC_MODEL`을 등록하면 모델을 바꿀 수 있다. 비워 두면 `claude-opus-5-5` / `claude-sonnet-5-5`.
-4. **Settings › Pages › Build and deployment › Source** 를 **GitHub Actions** 로 바꾼다.
-5. **Settings › Actions › General › Workflow permissions** 를 **Read and write permissions** 로 바꾼다(보고서 산출물 커밋과 Issue 생성에 필요).
+4. (이미 완료) Pages 소스 = **GitHub Actions** → https://jihokim1108.github.io/kr-analyst-weekly/
+5. (이미 완료) Workflow permissions = **Read and write** (보고서 산출물 커밋과 Issue 생성에 필요)
 
-## 3. 연결 점검 (doctor)
+## 4. 연결 점검 (doctor)
 
 **Actions › doctor › Run workflow** 를 누른다. 끝나면 "doctor: …" Issue가 열린다. 확인할 것:
 
@@ -39,7 +49,7 @@ KRX 약관상 이 사이트는 **비상업적**으로만 운영해야 한다(광
 
 doctor가 모두 정상이면 `series.yaml`·`sectors.yaml`의 `verified: false` 항목을 `true`로 바꿔 커밋해 둔다(선택).
 
-## 4. 첫 보고서 수동 실행
+## 5. 첫 보고서 수동 실행
 
 **Actions › weekly report › Run workflow** 를 누른다(날짜 입력은 비워 둔다 → 실행일 직전 평일 기준).
 
@@ -49,7 +59,7 @@ doctor가 모두 정상이면 `series.yaml`·`sectors.yaml`의 `verified: false`
 
 이후로는 매주 토요일 09:00(KST)에 자동 실행되고, 매월 1일 doctor가 돈다.
 
-## 5. 운영 중 할 일
+## 6. 운영 중 할 일
 
 - **KRX 키는 1년마다 갱신**해야 한다. 만료 전에 OPEN API 사이트에서 연장하고 Secret을 바꾼다.
 - doctor Issue에 ❌ 가 뜨면 그 달 안에 확인한다(API 변경을 보고서 실패 전에 잡는 장치다).

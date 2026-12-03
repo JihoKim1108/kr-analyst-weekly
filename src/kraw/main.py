@@ -261,7 +261,17 @@ def sectors(args) -> int:
     return 0
 
 
+def load_dotenv(path: Path = ROOT / ".env") -> None:
+    """로컬 실행용: .env(커밋 안 됨)의 키를 환경변수로. 이미 설정된 값은 덮지 않는다."""
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            k, sep, v = line.partition("=")
+            if sep and k.strip() and not k.startswith("#") and v.strip():
+                os.environ.setdefault(k.strip(), v.strip())
+
+
 def main(argv=None) -> int:
+    load_dotenv()
     ap = argparse.ArgumentParser(prog="kraw", description="한국 주간 전략 보고서")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("run", "dry-run"):

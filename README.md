@@ -47,7 +47,7 @@ site/        빌드 결과 (gh-pages 배포 전용, 커밋하지 않음)
 ```bash
 pip install -e '.[dev]'
 python -m kraw dry-run          # 합성 데이터 + 모의 LLM으로 전체 파이프라인 (.dryrun/ 에 출력)
-python -m kraw run --week auto  # 실제 실행 (키 필요. ANTHROPIC_API_KEY가 없으면 중단)
+python -m kraw run --week auto  # 실제 실행 (데이터 키 + Claude 구독 로그인/토큰 또는 API 키)
 python -m kraw run --mock-llm   # 실제 데이터 + 모의 LLM
 python -m kraw doctor           # 키·엔드포인트·코드·업종명 점검 (키 없어도 무엇이 없는지 출력)
 python -m kraw sectors          # KRX 응답의 업종명 전체를 config/krx_index_names.yaml로 저장하고 대조
@@ -65,7 +65,8 @@ GitHub Actions: `weekly.yml`(토 09:00 KST + 수동), `doctor.yml`(매월 1일 +
 | KRX OPEN API | 업종지수 일별시세(`idx/kospi_dd_trd`), 유가증권 일별매매(`sto/stk_bydd_trd`) | 인증 방식(헤더 `AUTH_KEY`)은 공식 페이지로 확인. 경로·응답 필드명·업종명은 키가 없어 **미검증** → 키 등록 후 `doctor`·`sectors`로 확인 |
 | OpenDART | `corpCode.xml`, `fnlttMultiAcnt` | 엔드포인트·필드명은 개발가이드로 확인. 분기 `thstrm_amount`가 3개월 금액인지는 실제 응답으로 확인 필요(누적값으로도 계산하도록 구현) |
 | 공공데이터포털 관세청 품목별 수출입실적 | 반도체(HS 8542)·메모리(HS 854232) 수출 금액·중량 | 엔드포인트 존재 확인(미등록 키 403). 응답 필드는 명세 기준 → **미검증** |
-| Anthropic API | 작성(`WRITER_MODEL`, 기본 claude-opus-5-5)·비평(`CRITIC_MODEL`, 기본 claude-sonnet-5-5) | 거부 시 서버 측 fallback, 시스템 프롬프트+Fact Sheet 캐시 |
+| Claude (구독 플랜 또는 API) | 작성(`WRITER_MODEL`, 기본 claude-opus-5-5)·비평(`CRITIC_MODEL`, 기본 claude-sonnet-5-5) | 기본은 구독 플랜: Claude Code CLI `claude -p`(`CLAUDE_CODE_OAUTH_TOKEN`, 도구·MCP 끔). `ANTHROPIC_API_KEY`가 있으면 Messages API(거부 시 서버 측 fallback, 프롬프트 캐시) |
+| 관세청 실제 응답 | — | 2026-12-03 doctor로 HS 8542·854232 실제 응답 확인(최신 2026-10) |
 
 스크래핑 기반 라이브러리(pykrx, FinanceDataReader, 네이버 금융 등)는 쓰지 않는다.
 

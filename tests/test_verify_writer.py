@@ -121,3 +121,31 @@ def test_dry_run_end_to_end(tmp_path, monkeypatch):
         assert must in html
     ex = json.loads((tmp_path / "site" / "data" / "macro_series.json").read_text())
     assert len(ex["series"]) >= 34 and not any("KRX" in s["s"] for s in ex["series"])
+
+
+def test_claude_cli_backend(monkeypatch):
+    """구독 플랜 백엔드: claude -p 호출 형태, API 키 제거, 오류 처리."""
+    import subprocess
+    import types
+
+    from kraw import writer
+
+    seen = {}
+
+    def fake_run(cmd, input, capture_output, text, cwd, env, timeout):
+        seen.update(cmd=cmd, input=input, env=env, sys=open(cmd[cmd.index("--system-prompt-file") + 1]).read())
+        return types.SimpleNamespace(returncode=0, stdout='{"is_error": false, "result": " 본문 "}', stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "should-not-leak")
+    monkeypatch.setenv("LLM_BACKEND", "cli")
+    llm = writer.make_llm("claude-opus-5-5")
+    assert isinstance(llm, writer.ClaudeCLI)
+    assert llm.complete(["A", "B"], "질문") == "본문"
+    assert seen["cmd"][:4] == ["claude", "-p", "--model", "claude-opus-5-5"] and "--tools" in seen["cmd"]
+    assert seen["input"] == "질문" and seen["sys"] == "A\n\nB" and "ANTHROPIC_API_KEY" not in seen["env"]
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: types.SimpleNamespace(
+        returncode=1, stdout='{"is_error": true, "result": "Failed to authenticate"}', stderr=""))
+    with pytest.raises(RuntimeError, match="authenticate"):
+        llm.complete(["A"], "q")

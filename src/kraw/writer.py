@@ -45,6 +45,55 @@ class LLM:
         return "".join(b.text for b in msg.content if b.type == "text").strip()
 
 
+class ClaudeCLI:
+    """Claude 구독 플랜(Pro/Max)으로 호출: Claude Code CLI 헤드리스 모드(`claude -p`).
+    CI에서는 `claude setup-token`으로 만든 CLAUDE_CODE_OAUTH_TOKEN으로 인증한다. 도구·MCP·세션 저장은 끈다."""
+
+    def __init__(self, model: str, max_tokens: int = 16000):
+        self.model, self.max_tokens, self.calls = model, max_tokens, 0
+
+    def complete(self, system: list[str], user: str) -> str:
+        import json as _json
+        import subprocess
+        import tempfile
+
+        self.calls += 1
+        env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # API 키가 있으면 CLI가 그쪽으로 과금한다
+        with tempfile.TemporaryDirectory() as d:
+            sp = Path(d) / "system.md"
+            sp.write_text("\n\n".join(system), encoding="utf-8")
+            cmd = ["claude", "-p", "--model", self.model, "--system-prompt-file", str(sp), "--tools", "",
+                   "--output-format", "json", "--no-session-persistence", "--strict-mcp-config", "--effort", "high"]
+            r = subprocess.run(cmd, input=user, capture_output=True, text=True, cwd=d, env=env, timeout=1800)
+        try:
+            out = _json.loads(r.stdout)
+        except ValueError:
+            raise RuntimeError(f"claude CLI 실패(exit {r.returncode}): {(r.stderr or r.stdout)[-500:]}") from None
+        if out.get("is_error") or r.returncode != 0:
+            raise RuntimeError(f"claude CLI 오류: {str(out.get('result'))[:500]}")
+        return str(out.get("result", "")).strip()
+
+
+def make_llm(model: str, max_tokens: int = 16000):
+    """LLM_BACKEND=api|cli. 기본(auto): ANTHROPIC_API_KEY가 있으면 API, 없으면 구독 플랜(claude CLI)."""
+    backend = os.environ.get("LLM_BACKEND", "auto")
+    if backend == "api" or (backend == "auto" and os.environ.get("ANTHROPIC_API_KEY")):
+        return LLM(model, max_tokens)
+    return ClaudeCLI(model, max_tokens)
+
+
+def llm_available() -> str | None:
+    """사용 가능한 백엔드 이름, 없으면 None."""
+    import shutil
+
+    backend = os.environ.get("LLM_BACKEND", "auto")
+    if backend != "cli" and os.environ.get("ANTHROPIC_API_KEY"):
+        return "api"
+    if backend != "api" and shutil.which("claude"):
+        return "cli"
+    return None
+
+
 @dataclass
 class WriteResult:
     sections: dict[str, str] = field(default_factory=dict)  # key → markdown

@@ -2,7 +2,7 @@
 
 이 순서대로 하면 첫 보고서가 발행된다. 코드는 고칠 필요가 없다. 키 발급 승인에 하루 이상 걸리는 곳이 있으니 1단계를 먼저 시작한다.
 
-## 1. API 키 발급 (5개)
+## 1. API 키 발급 (데이터 4개 + LLM 인증 1개)
 
 | # | Secret 이름 | 발급처 | 신청할 서비스 | 비고 |
 |---|---|---|---|---|
@@ -10,7 +10,8 @@
 | 2 | `KRX_API_KEY` | KRX OPEN API — https://openapi.krx.co.kr → 회원가입 → 인증키 신청 | **서비스별로 각각 이용신청**: ① 지수 › **KOSPI 시리즈 일별시세정보** ② 주식 › **유가증권 일별매매정보** | 승인까지 시간이 걸릴 수 있다. 키 유효기간 1년(갱신 필요), 키당 하루 10,000건 |
 | 3 | `DART_API_KEY` | OpenDART — https://opendart.fss.or.kr → 인증키 신청 | (전체 API 공통 키) | 하루 20,000건 |
 | 4 | `DATA_GO_KR_KEY` | 공공데이터포털 — https://www.data.go.kr → "관세청_품목별 수출입실적" 검색 → **활용신청** | 관세청 품목별 수출입실적(국가 구분 없는 품목별 API) | 마이페이지의 **일반 인증키(Decoding)** 값을 쓴다. 승인 후 키가 동작하기까지 1~2시간 걸릴 수 있다 |
-| 5 | `ANTHROPIC_API_KEY` | https://console.anthropic.com → API Keys | — | 결제 수단 등록 필요. 한 번 실행에 섹션 6개 × (작성 + 비평 + 필요 시 재작성) 호출 |
+| 5 | `CLAUDE_CODE_OAUTH_TOKEN` **(권장: 구독 플랜)** | Claude Pro/Max 구독 — 터미널에서 `claude setup-token` 실행 → 브라우저 로그인 → 출력된 토큰 | — | API 키 없이 구독 사용량 안에서 돈다(Claude Code CLI `claude -p`로 호출). 토큰 유효기간 1년. 한 번 실행에 약 10~18회 호출 |
+| 5′ | `ANTHROPIC_API_KEY` (대안) | https://console.anthropic.com → API Keys | — | 종량 과금. 이 값이 있으면 구독 토큰보다 우선한다(`LLM_BACKEND=cli`로 강제 가능) |
 
 KRX 약관상 이 사이트는 **비상업적**으로만 운영해야 한다(광고·유료화 금지). README의 "라이선스·약관 준수 설계"를 한 번 읽는다.
 
@@ -18,16 +19,18 @@ KRX 약관상 이 사이트는 **비상업적**으로만 운영해야 한다(광
 
 ```bash
 cp .env.example .env        # .env 는 .gitignore 에 있어 커밋되지 않는다
-# .env 에 발급받은 키 5개를 채운다
+# .env 에 데이터 키 4개 + CLAUDE_CODE_OAUTH_TOKEN(또는 ANTHROPIC_API_KEY)을 채운다
 bash scripts/set_secrets.sh # .env 의 값을 GitHub Actions Secrets 로 등록(값은 출력하지 않음)
 ```
 
-로컬에서 `python -m kraw run`/`doctor`를 돌리면 `.env`를 자동으로 읽는다.
+로컬에서 `python -m kraw run`/`doctor`를 돌리면 `.env`를 자동으로 읽는다. 로컬에서는 토큰 없이도 `claude` CLI에 로그인돼 있으면 구독 플랜으로 돈다.
+
+> 구독 플랜 사용은 Claude 사용량 한도 안에서 이뤄진다. 주 1회 실행이라 부담은 작지만, 한도에 걸리면 그 주 실행이 실패하고 Issue가 열린다.
 
 ## 3. GitHub 저장소 설정
 
 1. (이미 완료) 저장소 https://github.com/JihoKim1108/kr-analyst-weekly
-2. 위 스크립트를 쓰지 않으면 **Settings › Secrets and variables › Actions › Secrets** 에 5개를 같은 이름으로 직접 등록한다.
+2. 위 스크립트를 쓰지 않으면 **Settings › Secrets and variables › Actions › Secrets** 에 같은 이름으로 직접 등록한다.
 3. (선택) 같은 화면의 **Variables** 탭에 `WRITER_MODEL`, `CRITIC_MODEL`을 등록하면 모델을 바꿀 수 있다. 비워 두면 `claude-opus-5-5` / `claude-sonnet-5-5`.
 4. (이미 완료) Pages 소스 = **GitHub Actions** → https://jihokim1108.github.io/kr-analyst-weekly/
 5. (이미 완료) Workflow permissions = **Read and write** (보고서 산출물 커밋과 Issue 생성에 필요)
@@ -36,7 +39,8 @@ bash scripts/set_secrets.sh # .env 의 값을 GitHub Actions Secrets 로 등록(
 
 **Actions › doctor › Run workflow** 를 누른다. 끝나면 "doctor: …" Issue가 열린다. 확인할 것:
 
-- 키 5개가 모두 ✅ 인가.
+- 데이터 키 4개가 ✅ 이고, LLM 항목에서 두 모델이 응답하는가.
+- KRX가 `HTTP 401 Unauthorized API Call`이면 키는 있으나 **서비스별 이용신청이 승인되지 않은 것**이다. KRX OPEN API 마이페이지에서 ① KOSPI 시리즈 일별시세정보 ② 유가증권 일별매매정보의 신청 상태를 확인한다.
 - **KRX 업종명 매핑 불일치**가 0개인가. 불일치가 있으면 로컬에서 아래를 실행해 실제 업종명 목록을 받고, `config/sectors.yaml`의 `krx_name`을 그 목록에 맞게 고친다(맞춘 항목은 `verified: true`로 바꾼다).
 
   ```bash

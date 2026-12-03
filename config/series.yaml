@@ -84,9 +84,9 @@ series:
   - {id: tb, name: 무역수지, cat: 무역·대외, unit: 억$, digits: 1, source: derived, formula: "(ex_level - im_level) / 100000",
      verified: true, how: "가공: 901Y118 수출금액 − 수입금액 (천불 → 억달러)"}
   - {id: semi, name: "반도체(HS 8542) 수출 증가율", cat: 무역·대외, unit: "%", digits: 1, source: customs, hs: "8542", transform: yoy, fact: M13,
-     verified: false, how: "공공데이터포털 관세청 품목별 수출입실적(Itemtrade) hsSgn=8542. 엔드포인트 존재만 확인(403, 미등록 키). 키 등록 후 doctor로 검증"}
+     verified: true, how: "공공데이터포털 관세청 품목별 수출입실적(Itemtrade) hsSgn=8542. 2026-12-03 실제 키로 응답 확인(최신 2026-10)"}
   - {id: mem, name: "메모리(HS 854232) 수출 증가율", cat: 무역·대외, unit: "%", digits: 1, source: customs, hs: "854232", transform: yoy, fact: M14,
-     verified: false, how: "관세청 품목별 수출입실적 hsSgn=854232. doctor 검증 대기"}
+     verified: true, how: "관세청 품목별 수출입실적 hsSgn=854232. 2026-12-03 실제 키로 응답 확인(최신 2026-10)"}
   - {id: up, name: 메모리 수출 단가 대용치 증가율, cat: 무역·대외, unit: "%", digits: 1, source: derived, formula: "yoy(mem_value / mem_weight)",
      verified: false, how: "가공: 관세청 수출금액 ÷ 수출중량의 전년동월비. 제품 구성 변화의 영향을 받으므로 실제 판가가 아님"}
   - {id: ca, name: 경상수지, cat: 무역·대외, unit: 억$, digits: 1, source: ecos, stat: 301Y013, cycle: M, items: ["000000"], transform: scale, scale: 0.01, fact: M15,

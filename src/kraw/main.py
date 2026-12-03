@@ -112,11 +112,11 @@ def run(args) -> int:
     fs, explorer = compute.build(inp)
     print(f"  Fact {len(fs.facts)}개 (결측 {sum(f.kind == 'missing' for f in fs.facts)})")
     print("[3/5] write")
-    from .writer import LLM, models, write_report
+    from .writer import llm_available, make_llm, models, write_report
 
     wm, cm = models()
-    if not args.mock_llm and not os.environ.get("ANTHROPIC_API_KEY"):
-        print("[kraw] ANTHROPIC_API_KEY 없음 — 키를 등록하거나 --mock-llm 으로 실행한다(모의 본문이 공개되지 않게 중단)")
+    if not args.mock_llm and not llm_available():
+        print("[kraw] LLM 없음 — ANTHROPIC_API_KEY 또는 claude CLI(+CLAUDE_CODE_OAUTH_TOKEN)가 필요하다. --mock-llm 으로도 실행 가능(모의 본문이 공개되지 않게 중단)")
         return 3
     if args.mock_llm:
         from .mockllm import MockLLM
@@ -124,7 +124,8 @@ def run(args) -> int:
         writer = critic = MockLLM(fs)
         wm = cm = "mock-llm"
     else:
-        writer, critic = LLM(wm), LLM(cm, max_tokens=4000)
+        writer, critic = make_llm(wm), make_llm(cm, max_tokens=4000)
+        print(f"  LLM 백엔드: {llm_available()}")
     wr = write_report(fs, report_cfg, sectors_cfg, writer, critic)
     for line in wr.log:
         print("  " + line)
@@ -170,10 +171,12 @@ def doctor(args) -> int:
     series_cfg, sectors_cfg, report_cfg = load_cfg()
     env = os.environ.get
     lines, bad = ["# kraw doctor", "", f"점검 시각: {datetime.now(KST):%Y-%m-%d %H:%M KST}", "", "## 키"], 0
-    for k in KEYS:
+    for k in KEYS[:4]:
         ok = bool(env(k))
         bad += not ok
         lines.append(f"- {'✅' if ok else '❌'} `{k}` {'등록됨' if ok else '없음 — SETUP.md 참고'}")
+    llm_keys = [k for k in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN") if env(k)]
+    lines.append(f"- {'✅' if llm_keys else '⚠️'} LLM 인증: {', '.join(f'`{k}`' for k in llm_keys) or '없음(로컬 claude 로그인에 의존)'}")
     dd = data_date_for(datetime.now(KST).date())
     lines += ["", "## ECOS 통계코드"]
     ek = env("ECOS_API_KEY") or "sample"  # 키가 없어도 ECOS 공개 sample 키(10건)로 코드는 점검한다
@@ -221,22 +224,21 @@ def doctor(args) -> int:
             lines.append(f"- {'✅' if r.ok else '❌'} HS {h}: " + (f"최신 {r.as_of}" if r.ok else r.error))
     else:
         lines.append("- ⏭ 키 없음")
-    lines += ["", "## Anthropic"]
-    if env("ANTHROPIC_API_KEY"):
-        from .writer import models
+    lines += ["", "## LLM"]
+    from .writer import llm_available, make_llm, models
 
-        try:
-            import anthropic
-
-            cl = anthropic.Anthropic()
-            for m in models():
-                cl.models.retrieve(m)
-                lines.append(f"- ✅ 모델 `{m}` 사용 가능")
-        except Exception as e:  # noqa: BLE001
-            bad += 1
-            lines.append(f"- ❌ {type(e).__name__}: {str(e)[:200]}")
+    backend = llm_available()
+    if backend is None:
+        bad += 1
+        lines.append("- ❌ ANTHROPIC_API_KEY도 claude CLI도 없음")
     else:
-        lines.append("- ⏭ 키 없음")
+        for mdl in models():
+            try:
+                out = make_llm(mdl, max_tokens=50).complete(["한 단어로만 답한다."], "ok 라고만 답하라")
+                lines.append(f"- ✅ [{backend}] 모델 `{mdl}` 응답: {out[:20]!r}")
+            except Exception as e:  # noqa: BLE001
+                bad += 1
+                lines.append(f"- ❌ [{backend}] 모델 `{mdl}`: {str(e)[:200]}")
     lines += ["", f"**결과: {'정상' if not bad else f'문제 {bad}건'}**"]
     text = "\n".join(lines)
     print(text)

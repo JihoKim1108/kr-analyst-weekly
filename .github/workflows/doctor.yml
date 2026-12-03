@@ -18,7 +18,8 @@ jobs:
       KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
       DART_API_KEY: ${{ secrets.DART_API_KEY }}
       DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # 비워 두면 구독 플랜(CLAUDE_CODE_OAUTH_TOKEN) 사용
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       WRITER_MODEL: ${{ vars.WRITER_MODEL }}
       CRITIC_MODEL: ${{ vars.CRITIC_MODEL }}
     steps:
@@ -27,7 +28,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install .
+      - name: Install
+        run: |
+          pip install .
+          npm install -g @anthropic-ai/claude-code  # 구독 플랜 백엔드(claude -p)
       - name: Doctor
         id: doctor
         run: |

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import html
+import json
 import math
 from datetime import date
 
@@ -103,12 +104,29 @@ def _x_axis(d0: date, d1: date, x_of, y_lab: float) -> str:
     return "".join(out)
 
 
-def _wrap(chart_id: str, title: str, sub: str, src: str, h: int, body: str, desc: str, rows: list[str]) -> str:
+def when_ko(label: str) -> str:
+    """툴팁용 시점 표기: '2026Q3' → '2026년 3분기', '2026-10' → '2026년 10월', 날짜는 그대로."""
+    if "Q" in label:
+        y, q = label.split("Q")
+        return f"{y}년 {q}분기"
+    if len(label) == 7:
+        return f"{label[:4]}년 {int(label[5:7])}월"
+    return label[:10]
+
+
+def _wrap(chart_id: str, title: str, sub: str, src: str, h: int, body: str, desc: str, rows: list[str],
+          tips: list[dict] | None = None, plot_bottom: float | None = None) -> str:
+    """tips: [{"x": 좌표, "t": 시점, "r": [[지표, 값], ...]}] — 커서·키보드·터치로 시점별 값을 보여 주는 데이터."""
     t_id, d_id = f"{chart_id}-t", f"{chart_id}-d"
+    tip_attr = guide = ""
+    if tips:
+        tip_attr = (f' class="ru-tipchart" tabindex="0" data-tips="{html.escape(json.dumps(tips, ensure_ascii=False))}"'
+                    f' aria-keyshortcuts="ArrowLeft ArrowRight"')
+        guide = f'<line class="tip-line" x1="0" x2="0" y1="{PAD_T}" y2="{plot_bottom or h - PAD_B:.1f}" visibility="hidden"/>'
     return (f'<figure class="ru-chart" id="{chart_id}">'
             f'<p class="ru-chart-title">{html.escape(title)}</p><p class="ru-chart-sub">{html.escape(sub)}</p>'
-            f'<svg viewBox="0 0 {W} {h}" role="img" aria-labelledby="{t_id} {d_id}">'
-            f'<title id="{t_id}">{html.escape(title)}</title><desc id="{d_id}">{html.escape(desc)}</desc>{body}</svg>'
+            f'<svg viewBox="0 0 {W} {h}" role="img" aria-labelledby="{t_id} {d_id}"{tip_attr}>'
+            f'<title id="{t_id}">{html.escape(title)}</title><desc id="{d_id}">{html.escape(desc)}</desc>{body}{guide}</svg>'
             f'<div class="ru-sr"><table><caption>{html.escape(title)} 데이터</caption>'
             f'<thead><tr><th>지표</th><th>시점</th><th>값</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
             f'<p class="ru-chart-src">{html.escape(src)}</p></figure>')
@@ -136,7 +154,29 @@ def line_chart(chart_id: str, title: str, sub: str, src: str, panels: list[dict]
                      for s in every if s["points"])
     rows = [f"<tr><td>{html.escape(s['label'])}</td><td>{d}</td><td>{fmt_value(v, s['unit'], s['decimals'])}</td></tr>"
             for s in every for d, v in s["points"]]
-    return _wrap(chart_id, title, sub, src, h, "".join(body), desc, rows)
+    return _wrap(chart_id, title, sub, src, h, "".join(body), desc, rows, line_tips(panels, x_of), PANEL_H * len(panels) - PAD_B)
+
+
+def line_tips(panels: list[dict], x_of) -> list[dict]:
+    """시점마다 그 시점 값이 있는 계열과 기준선(상수)의 값을 모은다."""
+    dates = sorted({d for p in panels for s in p["series"] for d, _ in s["points"]}, key=to_date)
+    tips = []
+    for d in dates:
+        r = []
+        for p in panels:
+            for s in p["series"]:
+                v = dict(s["points"]).get(d)
+                if v is not None:
+                    r.append([s["label"], fmt_value(v, s["unit"], s["decimals"])])
+            b = p.get("baseline")
+            if b and b["points"]:
+                r.append([b["label"], fmt_value(b["points"][0][1], b["unit"], b["decimals"])])
+            if p.get("band"):
+                lo, hi = p["band"]
+                u, dec = (p["series"][0]["unit"], p["series"][0]["decimals"]) if p["series"] else ("", 1)
+                r.append(["밴드(25~75%)", f"{fmt_value(lo, u, dec)} ~ {fmt_value(hi, u, dec)}"])
+        tips.append({"x": round(x_of(to_date(d)), 1), "t": when_ko(d), "r": r})
+    return tips
 
 
 def bar_chart(chart_id: str, title: str, sub: str, src: str, label: str, unit: str, decimals: int,
@@ -161,13 +201,15 @@ def bar_chart(chart_id: str, title: str, sub: str, src: str, label: str, unit: s
         body.append(f'<rect class="{"bar-up" if v >= 0 else "bar-down"}" x="{x:.1f}" y="{top:.1f}" width="{bw * 0.64:.1f}" height="{max(bot - top, 1):.1f}"/>')
     body.append(f'<line class="base" x1="{PAD_L}" x2="{W - PAD_R}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>')
     last_d, last_v = points[-1]
-    body.append(f'<text class="lab lab1" x="{W - PAD_R + 6}" y="{y(last_v) + 4:.1f}">{html.escape(last_d[2:].replace("-", "."))} {fmt_value(last_v, unit, decimals)}</text>')
+    body.append(f'<text class="lab lab1" x="{W - PAD_R + 6}" y="{y(last_v) + 4:.1f}">{fmt_value(last_v, unit, decimals)}</text>')
     body.append('<g class="axis">' + "".join(
         f'<text x="{PAD_L + i * bw + bw / 2:.1f}" y="{PANEL_H + 6}" text-anchor="middle">{d[2:].replace("-", ".")}</text>'
         for i, (d, _) in enumerate(points) if i % 3 == (n - 1) % 3) + "</g>")
     desc = f"{label} 마지막 값 {fmt_value(last_v, unit, decimals)}({last_d})"
     rows = [f"<tr><td>{html.escape(label)}</td><td>{d}</td><td>{fmt_value(v, unit, decimals)}</td></tr>" for d, v in points]
-    return _wrap(chart_id, title, sub, src, PANEL_H + 18, "".join(body), desc, rows)
+    tips = [{"x": round(PAD_L + i * bw + bw / 2, 1), "t": when_ko(d), "r": [[label, fmt_value(v, unit, decimals)]]}
+            for i, (d, v) in enumerate(points)]
+    return _wrap(chart_id, title, sub, src, PANEL_H + 18, "".join(body), desc, rows, tips, PANEL_H - PAD_B)
 
 
 def ser(label: str, short: str, unit: str, decimals: int, labels: list[str], values: list) -> dict:

@@ -225,11 +225,43 @@ def flows_vm(fs: FactSheet) -> dict:
     return {"rows": rows, "chart": chart, "has": any(not r["missing"] for r in rows)}
 
 
+HEAT_STEPS = {"1w": (1, 3, 6), "1m": (2, 6, 12), "3m": (4, 10, 20), "ytd": (8, 20, 40)}   # 초과수익 %p 단계
+HEAT_COLS = (("1w", "1주"), ("1m", "1개월"), ("3m", "3개월"), ("ytd", "연초 이후"))
+
+
+def heat_level(excess: float | None, steps: tuple[float, float, float]) -> str:
+    """코스피 대비 초과수익 → 히트맵 칸 단계(up1~3 빨강 앞섬, dn1~3 파랑 뒤짐, flat)."""
+    if excess is None or round(excess, 1) == 0:
+        return "flat"
+    lvl = 1 + sum(abs(excess) >= t for t in steps[1:]) if abs(excess) >= steps[0] else 0
+    return "flat" if lvl == 0 else ("up" if excess > 0 else "dn") + str(lvl)
+
+
 def heat_rows(fs: FactSheet) -> list[dict]:
+    """섹터 로테이션 히트맵: 칸 색 = 같은 기간 코스피 대비 초과수익, 칸 글자 = 기간 수익률과 초과수익(%p).
+    코스피 행을 맨 위에 두고, 업종은 1주 초과수익이 큰 순서로 정렬한다."""
+    rows = fs.extras.get("heatmap", [])
+    if not rows:
+        return []
+    bench, sectors = rows[0], rows[1:]
+
+    def ex(r: dict, k: str) -> float | None:
+        return None if r.get(k) is None or bench.get(k) is None else r[k] - bench[k]
+
+    sectors = sorted(sectors, key=lambda r: (ex(r, "1w") is None, -(ex(r, "1w") or 0)))
     out = []
-    for r in fs.extras.get("heatmap", []):
-        cells = [{"v": num(r.get(k), 1, "%", sign=True), "cls": chg_cls(r.get(k))} for k in ("1w", "1m", "3m", "ytd")]
-        out.append({"name": r["name"], "fid": r["fid"], "cells": cells, "z": num(r.get("z"), 1, sign=True)})
+    for r in [bench] + sectors:
+        is_b = r is bench
+        cells = []
+        for k, lab in HEAT_COLS:
+            e = None if is_b else ex(r, k)
+            cells.append({"v": num(r.get(k), 1, "%", sign=True), "lab": lab,
+                          "ex": None if is_b else num(e, 1, "%p", sign=True),
+                          "lvl": "bench" if is_b else heat_level(e, HEAT_STEPS[k])})
+        z = r.get("z")
+        zl = "flat" if z is None else heat_level(z, (0.5, 1.0, 2.0))
+        out.append({"name": r["name"], "fid": r["fid"], "cells": cells, "z": num(z, 1, sign=True), "zlvl": zl,
+                    "bench": is_b})
     return out
 
 
@@ -386,7 +418,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
     return tidy_text(_env().get_template("report.html.j2").render(
         fs=fs, meta=meta, summ=summ, key_points=key_points, concl_html=concl_html, kpis=kpis(fs), review=review,
         review_html=review_html, macro=macro, macro_head=macro_head, macro_html=macro_html, flows=flows,
-        sector_head=sector_head, sector_html=sector_html, heat=heat, deeps=deeps, cal_rows=cal_rows, cal=cal,
+        sector_head=sector_head, sector_html=sector_html, heat=heat, heat_cols=HEAT_COLS, deeps=deeps, cal_rows=cal_rows, cal=cal,
         risk_html=risk_html, limits=[fn.html(x).replace("<p>", "").replace("</p>", "") for x in limits(fs, meta)],
         explorer=json.dumps(explorer, ensure_ascii=False) if explorer else None, cfg=cfg, archive=archive, latest=latest,
         base=base, page_url=page_url, summary_text=summary_text, correction=meta.get("correction"), superseded=superseded,
@@ -451,6 +483,7 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
     shutil.copytree(ROOT / "vendor/research-ui/v1", dst, ignore=shutil.ignore_patterns("README.md", "partials"))
     (site / "static").mkdir(exist_ok=True)
     shutil.copy(ROOT / "templates/site.css", site / "static/site.css")
+    shutil.copy(ROOT / "templates/chart-tip.js", site / "static/chart-tip.js")
     (site / ".nojekyll").write_text("", encoding="utf-8")
 
 

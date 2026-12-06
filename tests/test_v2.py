@@ -189,3 +189,35 @@ def test_rendered_style_frequency_per_section():
     assert style_page_problems(ok) == []
     bad = '<section id="sec-macro"><p>가설이다. 또 가설이다. 불확실하다.</p></section>'
     assert style_page_problems(bad) and "sec-macro" in style_page_problems(bad)[0]
+
+
+def test_heatmap_rows_excess_levels_and_order():
+    from kraw.render import heat_level, heat_rows
+    fs = _fs()
+    fs.extras["heatmap"] = [
+        {"name": "코스피", "fid": "S01", "1w": 2.0, "1m": 1.0, "3m": 0.0, "ytd": 10.0, "z": None},
+        {"name": "A", "fid": "S10", "1w": 1.0, "1m": 1.0, "3m": 25.0, "ytd": None, "z": -1.2},
+        {"name": "B", "fid": "S11", "1w": 9.0, "1m": -5.0, "3m": 0.0, "ytd": 10.0, "z": 0.2},
+    ]
+    rows = heat_rows(fs)
+    assert [r["name"] for r in rows] == ["코스피", "B", "A"]                    # 코스피 고정, 1주 초과수익 순
+    b = rows[1]["cells"]
+    assert (b[0]["lvl"], b[0]["ex"]) == ("up3", "+7.0%p") and b[1]["lvl"] == "dn2"
+    assert rows[2]["cells"][2]["lvl"] == "up3" and rows[2]["cells"][3]["lvl"] == "flat"
+    assert rows[0]["cells"][0]["lvl"] == "bench" and rows[0]["cells"][0]["ex"] is None
+    assert heat_level(0.5, (1, 3, 6)) == "flat" and heat_level(-3.0, (1, 3, 6)) == "dn2"
+
+
+def test_chart_tooltips_carry_formatted_values():
+    import json, re
+    from kraw import charts
+    s1 = charts.ser("반도체 PBR", "PBR", "배", 1, ["2026Q2", "2026Q3"], [1.5, 2.2])
+    base = charts.flat("중앙값", "중앙", "배", 1, ["2026Q2", "2026Q3"], 1.3)
+    h = charts.line_chart("c1", "t", "s", "src", [{"series": [s1], "baseline": base, "band": (1.1, 1.6)}])
+    tips = json.loads(__import__("html").unescape(re.search(r'data-tips="([^"]+)"', h).group(1)))
+    assert [t["t"] for t in tips] == ["2026년 2분기", "2026년 3분기"]
+    assert tips[1]["r"] == [["반도체 PBR", "2.2배"], ["중앙값", "1.3배"], ["밴드(25~75%)", "1.1배 ~ 1.6배"]]
+    assert 'class="tip-line"' in h and 'tabindex="0"' in h
+    b = charts.bar_chart("c2", "t", "s", "src", "외국인 순매수", "조원", 1, [("2026-09", -21.5), ("2026-10", -18.7)])
+    bt = json.loads(__import__("html").unescape(re.search(r'data-tips="([^"]+)"', b).group(1)))
+    assert bt[-1] == {"x": bt[-1]["x"], "t": "2026년 10월", "r": [["외국인 순매수", "−18.7조원"]]}

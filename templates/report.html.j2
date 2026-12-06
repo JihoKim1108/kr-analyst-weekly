@@ -12,6 +12,7 @@
 {% if page_url %}<meta property="og:url" content="{{ page_url }}">{% endif %}
 {{ ru_head|safe }}
 <link rel="stylesheet" href="{{ base }}static/site.css">
+<script src="{{ base }}static/chart-tip.js" defer></script>
 </head>
 <body>
 {{ ru_header|safe }}
@@ -79,10 +80,12 @@
 <section class="ru-section kr-sec" id="sec-sector">
   <h2 class="ru-h2">{{ sector_head }}</h2>
   <div class="ru-body">{{ sector_html|safe }}</div>
-  {% if heat %}<div class="ru-table-wrap"><table class="ru-table kr-heat"><thead><tr><th>업종</th><th class="num">1주</th><th class="num">1개월</th><th class="num">3개월</th><th class="num">연초 이후</th><th class="num">상대강도 z</th><th>근거</th></tr></thead><tbody>
-  {% for r in heat %}<tr{% if loop.first %} class="kr-bench"{% endif %}><td>{{ r.name }}</td>{% for c in r.cells %}<td class="num"><span class="ru-chg {{ c.cls }}">{{ c.v }}</span></td>{% endfor %}<td class="num">{{ r.z }}</td><td>{{ r.fn|safe }}</td></tr>
+  {% if heat %}<h3 class="kr-heat-h">섹터 로테이션 히트맵</h3>
+  <p class="ru-small ru-muted" id="heat-legend">칸 색 = 같은 기간 코스피 대비 초과수익(빨강 = 코스피보다 강함, 파랑 = 약함, 진할수록 차이가 큼). 칸의 큰 숫자는 기간 수익률, 아래 작은 숫자(%p)는 같은 기간 코스피 대비 차이입니다. 업종은 1주 초과수익이 큰 순서입니다.</p>
+  <div class="ru-table-wrap"><table class="ru-table kr-heat" aria-describedby="heat-legend"><thead><tr><th scope="col">업종</th>{% for k, lab in heat_cols %}<th scope="col" class="num">{{ lab }}</th>{% endfor %}<th scope="col" class="num">상대강도 z</th><th scope="col">근거</th></tr></thead><tbody>
+  {% for r in heat %}<tr{% if r.bench %} class="kr-bench"{% endif %}><th scope="row">{{ r.name }}</th>{% for c in r.cells %}<td class="num hm {{ c.lvl }}"><span class="hm-v">{{ c.v }}</span>{% if c.ex %}<span class="hm-x"><span class="ru-sr">코스피 대비 </span>{{ c.ex }}</span>{% else %}<span class="hm-x">기준</span>{% endif %}</td>{% endfor %}<td class="num hm {{ r.zlvl }}">{{ r.z }}</td><td>{{ r.fn|safe }}</td></tr>
   {% endfor %}</tbody></table></div>
-  <p class="ru-small ru-muted">수익률은 KRX 업종지수 주간 종가로 계산했습니다. z는 코스피 대비 4주 상대수익률을 최근 52주 분포로 표준화한 값입니다. 빨강 ▲ 상승, 파랑 ▼ 하락. 지수 레벨 등 원천 데이터는 게시하지 않습니다.</p>
+  <p class="ru-small ru-muted">수익률은 KRX 업종지수 주간 종가로 계산했습니다. 색 단계(초과수익 %p): 1주 1·3·6, 1개월 2·6·12, 3개월 4·10·20, 연초 이후 8·20·40. z는 코스피 대비 4주 상대수익률을 최근 52주 분포로 표준화한 값입니다(단계 0.5·1·2). 지수 레벨 등 원천 데이터는 게시하지 않습니다.</p>
   {% else %}<p class="ru-muted">KRX 업종 데이터 결측 — 이번 주 섹터 스캔을 생략했습니다.</p>{% endif %}
 </section>
 

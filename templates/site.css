@@ -53,3 +53,29 @@
 
 /* KPI 카드의 변동 줄은 좁은 칸에서 잘리지 않게 줄바꿈을 허용한다 */
 .ru-kpi .ru-chg { white-space: normal; overflow-wrap: anywhere; }
+
+/* 섹터 로테이션 히트맵: 칸 배경 = 코스피 대비 초과수익(한국식: 빨강 앞섬 / 파랑 뒤짐), 글자는 본문색 */
+.kr-heat-h { font-size: var(--ru-fs-16); margin: var(--ru-s5) 0 var(--ru-s1); }
+.kr-heat th[scope="row"] { font-weight: 600; text-align: left; white-space: nowrap; }
+.kr-heat td.hm { color: var(--ru-text); vertical-align: middle; line-height: 1.25; }
+.kr-heat .hm-v { display: block; font-weight: 600; }
+.kr-heat .hm-x { display: block; font-size: var(--ru-fs-12); color: var(--ru-text); opacity: .86; white-space: nowrap; }
+.kr-heat td.up1 { background: color-mix(in srgb, var(--ru-up) 14%, transparent); }
+.kr-heat td.up2 { background: color-mix(in srgb, var(--ru-up) 26%, transparent); }
+.kr-heat td.up3 { background: color-mix(in srgb, var(--ru-up) 40%, transparent); }
+.kr-heat td.dn1 { background: color-mix(in srgb, var(--ru-down) 14%, transparent); }
+.kr-heat td.dn2 { background: color-mix(in srgb, var(--ru-down) 26%, transparent); }
+.kr-heat td.dn3 { background: color-mix(in srgb, var(--ru-down) 40%, transparent); }
+.kr-heat td.bench { background: var(--ru-surface-2); }
+.kr-heat .kr-bench th, .kr-heat .kr-bench td { font-weight: 700; }
+
+/* 차트 툴팁(커서·터치·←/→) */
+svg.ru-tipchart { cursor: crosshair; touch-action: pan-y; }
+svg.ru-tipchart:focus-visible { outline: 2px solid var(--ru-focus, var(--ru-accent)); outline-offset: 2px; }
+svg .tip-line { stroke: var(--ru-text-2); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+.ru-tip { position: absolute; z-index: 5; pointer-events: none; min-width: 9rem; max-width: 18rem; padding: 8px 10px;
+  background: var(--ru-surface); color: var(--ru-text); border: 1px solid var(--ru-border); border-radius: 8px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .18); font-size: var(--ru-fs-12); line-height: 1.45; }
+.ru-tip strong { display: block; margin-bottom: 2px; font-size: var(--ru-fs-14); }
+.ru-tip-row { display: flex; justify-content: space-between; gap: 12px; }
+.ru-tip-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }

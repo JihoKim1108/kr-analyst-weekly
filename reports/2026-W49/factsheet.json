@@ -7,15 +7,20 @@
    "label": "기준금리",
    "value": 3.25,
    "unit": "%",
-   "as_of": "2026-12-02",
+   "as_of": "2026-12-04",
    "source": "ECOS",
    "kind": "macro",
-   "released_this_week": true,
+   "released_this_week": false,
    "digits": 2,
    "context": {
-    "prev_week": 3.0,
-    "chg_bp": 25.0
-   }
+    "prev_week": 3.25,
+    "chg_bp": 0.0,
+    "decided_on": "2026-11-26",
+    "compare_basis": "직전 금요일(2026-11-27)"
+   },
+   "obs_date": "2026-12-04",
+   "released_at": "2026-11-26",
+   "release_basis": "결정일"
   },
   {
    "id": "M02",
@@ -28,9 +33,13 @@
    "released_this_week": true,
    "digits": 2,
    "context": {
-    "prev_week": 3.68,
-    "chg_bp": 6.0
-   }
+    "prev_week": 3.69,
+    "chg_bp": 6.0,
+    "compare_basis": "직전 금요일(2026-11-27)"
+   },
+   "obs_date": "2026-12-04",
+   "released_at": "2026-12-04",
+   "release_basis": "관측일(일별 시장 데이터)"
   },
   {
    "id": "M03",
@@ -44,8 +53,12 @@
    "digits": 2,
    "context": {
     "prev_week": 3.83,
-    "chg_bp": 10.0
-   }
+    "chg_bp": 10.0,
+    "compare_basis": "직전 금요일(2026-11-27)"
+   },
+   "obs_date": "2026-12-04",
+   "released_at": "2026-12-04",
+   "release_basis": "관측일(일별 시장 데이터)"
   },
   {
    "id": "M04",
@@ -59,8 +72,12 @@
    "digits": 0,
    "context": {
     "prev_week": 15.0,
-    "chg_bp": 4.0
-   }
+    "chg_bp": 4.0,
+    "compare_basis": "직전 금요일(2026-11-27)"
+   },
+   "obs_date": "2026-12-04",
+   "released_at": "2026-12-04",
+   "release_basis": "관측일(일별 시장 데이터)"
   },
   {
    "id": "M05",
@@ -75,8 +92,12 @@
    "context": {
     "prev_week": 1342.7,
     "chg_pct": -1.6,
-    "vol20": 7.8
-   }
+    "vol20": 7.8,
+    "compare_basis": "직전 금요일(2026-11-27)"
+   },
+   "obs_date": "2026-12-04",
+   "released_at": "2026-12-04",
+   "release_basis": "관측일(일별 시장 데이터)"
   },
   {
    "id": "M06",
@@ -90,8 +111,12 @@
    "digits": 1,
    "context": {
     "prev_week": 843.0,
-    "chg_pct": -2.6
-   }
+    "chg_pct": -2.6,
+    "compare_basis": "직전 금요일(2026-11-27)"
+   },
+   "obs_date": "2026-12-04",
+   "released_at": "2026-12-04",
+   "release_basis": "관측일(일별 시장 데이터)"
   },
   {
    "id": "M07",
@@ -105,8 +130,12 @@
    "digits": 2,
    "context": {
     "prev_week": 201.43,
-    "chg_pct": -1.54
-   }
+    "chg_pct": -1.54,
+    "compare_basis": "직전 금요일(2026-11-27)"
+   },
+   "obs_date": "2026-12-04",
+   "released_at": "2026-12-04",
+   "release_basis": "관측일(일별 시장 데이터)"
   },
   {
    "id": "M08",
@@ -116,7 +145,7 @@
    "as_of": "2026-11",
    "source": "ECOS",
    "kind": "macro",
-   "released_this_week": false,
+   "released_this_week": true,
    "digits": 1,
    "context": {
     "prev": 2.8,
@@ -124,7 +153,10 @@
     "3m_avg": 2.8,
     "1y_ago": 2.4,
     "pct_rank": 0.73
-   }
+   },
+   "obs_date": "2026-11",
+   "released_at": "2026-12-02",
+   "release_basis": "공식 발표 일정"
   },
   {
    "id": "M09",
@@ -134,7 +166,7 @@
    "as_of": "2026-11",
    "source": "ECOS",
    "kind": "macro",
-   "released_this_week": false,
+   "released_this_week": true,
    "digits": 1,
    "context": {
     "prev": 2.8,
@@ -142,7 +174,10 @@
     "3m_avg": 2.8,
     "1y_ago": 2.3,
     "pct_rank": 0.81
-   }
+   },
+   "obs_date": "2026-11",
+   "released_at": "2026-12-02",
+   "release_basis": "공식 발표 일정"
   },
   {
    "id": "M10",
@@ -160,7 +195,10 @@
     "3m_avg": 104.0,
     "1y_ago": 99.6,
     "pct_rank": 0.97
-   }
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
   },
   {
    "id": "M11",
@@ -178,7 +216,10 @@
     "3m_avg": 101.9,
     "1y_ago": 99.5,
     "pct_rank": 0.99
-   }
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
   },
   {
    "id": "M12",
@@ -196,7 +237,10 @@
     "3m_avg": 82.2,
     "1y_ago": 3.5,
     "pct_rank": 1.0
-   }
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
   },
   {
    "id": "M13",
@@ -214,7 +258,10 @@
     "3m_avg": 207.8,
     "1y_ago": 21.6,
     "pct_rank": 0.99
-   }
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
   },
   {
    "id": "M14",
@@ -232,7 +279,10 @@
     "3m_avg": 292.6,
     "1y_ago": 42.9,
     "pct_rank": 0.98
-   }
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
   },
   {
    "id": "M15",
@@ -250,7 +300,90 @@
     "3m_avg": 498.8,
     "1y_ago": 142.2,
     "pct_rank": 1.0
-   }
+   },
+   "obs_date": "2026-09",
+   "released_at": null,
+   "release_basis": "발표일 미상"
+  },
+  {
+   "id": "F01",
+   "label": "외국인 주식 순매수(월간)",
+   "value": -18.7,
+   "unit": "조원",
+   "as_of": "2026-10",
+   "source": "ECOS(한국거래소) 가공",
+   "kind": "flow",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": -21.5,
+    "sum_3m": -50.4,
+    "sum_12m": -219.6,
+    "direction": "순매도"
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
+  },
+  {
+   "id": "F02",
+   "label": "기관투자자 주식 순매수(월간)",
+   "value": 4.7,
+   "unit": "조원",
+   "as_of": "2026-10",
+   "source": "ECOS(한국거래소) 가공",
+   "kind": "flow",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 4.4,
+    "sum_3m": 4.1,
+    "sum_12m": 53.4,
+    "direction": "순매수"
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
+  },
+  {
+   "id": "F03",
+   "label": "개인 주식 순매수(월간)",
+   "value": 3.3,
+   "unit": "조원",
+   "as_of": "2026-10",
+   "source": "ECOS(한국거래소) 가공",
+   "kind": "flow",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": -14.2,
+    "sum_3m": -7.6,
+    "sum_12m": 97.2,
+    "direction": "순매수"
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
+  },
+  {
+   "id": "F04",
+   "label": "기타법인 주식 순매수(월간)",
+   "value": 10.6,
+   "unit": "조원",
+   "as_of": "2026-10",
+   "source": "ECOS(한국거래소) 가공",
+   "kind": "flow",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 31.4,
+    "sum_3m": 54.0,
+    "sum_12m": 68.2,
+    "direction": "순매수"
+   },
+   "obs_date": "2026-10",
+   "released_at": null,
+   "release_basis": "발표일 미상"
   },
   {
    "id": "S01",
@@ -266,7 +399,10 @@
     "1m": 3.6,
     "3m": -21.6,
     "ytd": 24.4
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S11",
@@ -285,7 +421,10 @@
     "rel_1w": -8.4,
     "z": -0.48,
     "pos52": 0.26
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S12",
@@ -304,7 +443,10 @@
     "rel_1w": -5.5,
     "z": -0.26,
     "pos52": 0.04
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S13",
@@ -323,7 +465,10 @@
     "rel_1w": -4.4,
     "z": 0.02,
     "pos52": 0.04
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S14",
@@ -342,7 +487,10 @@
     "rel_1w": -6.1,
     "z": -0.16,
     "pos52": 0.11
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S15",
@@ -361,7 +509,10 @@
     "rel_1w": -8.8,
     "z": -0.4,
     "pos52": 0.28
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S16",
@@ -380,7 +531,10 @@
     "rel_1w": -5.4,
     "z": -0.34,
     "pos52": 0.05
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S17",
@@ -399,7 +553,10 @@
     "rel_1w": -1.9,
     "z": 0.07,
     "pos52": 0.11
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S18",
@@ -418,7 +575,10 @@
     "rel_1w": 1.0,
     "z": 0.61,
     "pos52": 0.09
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S19",
@@ -437,7 +597,10 @@
     "rel_1w": 2.2,
     "z": -0.18,
     "pos52": 0.31
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S20",
@@ -456,7 +619,10 @@
     "rel_1w": 1.7,
     "z": 1.96,
     "pos52": 0.58
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S21",
@@ -475,7 +641,10 @@
     "rel_1w": -3.1,
     "z": 0.03,
     "pos52": 0.06
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S22",
@@ -494,7 +663,10 @@
     "rel_1w": -0.7,
     "z": -0.2,
     "pos52": 0.1
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S23",
@@ -513,7 +685,10 @@
     "rel_1w": -8.4,
     "z": -0.78,
     "pos52": 0.0
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S24",
@@ -532,7 +707,10 @@
     "rel_1w": 1.1,
     "z": -0.24,
     "pos52": 0.15
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S25",
@@ -551,7 +729,10 @@
     "rel_1w": -3.8,
     "z": 0.13,
     "pos52": 0.62
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S26",
@@ -570,7 +751,10 @@
     "rel_1w": -3.3,
     "z": -1.15,
     "pos52": 0.14
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S27",
@@ -589,7 +773,10 @@
     "rel_1w": 0.2,
     "z": 0.33,
     "pos52": 0.33
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S28",
@@ -608,7 +795,10 @@
     "rel_1w": -3.4,
     "z": 0.51,
     "pos52": 0.11
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S29",
@@ -627,7 +817,10 @@
     "rel_1w": 3.9,
     "z": -0.01,
     "pos52": 0.38
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S30",
@@ -646,7 +839,10 @@
     "rel_1w": -4.2,
     "z": 0.12,
     "pos52": 0.47
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S31",
@@ -665,7 +861,10 @@
     "rel_1w": -4.0,
     "z": -0.2,
     "pos52": 0.11
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S32",
@@ -684,7 +883,10 @@
     "rel_1w": -13.0,
     "z": 0.53,
     "pos52": 0.08
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S33",
@@ -703,7 +905,10 @@
     "rel_1w": -7.9,
     "z": -0.27,
     "pos52": 0.0
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S02",
@@ -717,7 +922,10 @@
    "digits": 0,
    "context": {
     "total": 23
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S03",
@@ -729,7 +937,10 @@
    "kind": "sector",
    "released_this_week": false,
    "digits": 1,
-   "context": {}
+   "context": {},
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "S04",
@@ -741,7 +952,10 @@
    "kind": "sector",
    "released_this_week": false,
    "digits": 1,
-   "context": {}
+   "context": {},
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D01",
@@ -757,7 +971,10 @@
     "1m": 3.1,
     "3m": -26.2,
     "kospi_3m": -21.6
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D02",
@@ -771,7 +988,10 @@
    "digits": 1,
    "context": {
     "1m_rel": -0.5
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D03",
@@ -784,10 +1004,20 @@
    "released_this_week": false,
    "digits": 1,
    "context": {
-    "pct_rank": 0.52,
+    "pct_rank": 0.91,
     "hist_years": 11,
-    "fin_q": "2026Q3"
-   }
+    "fin_q": "2026Q3",
+    "p10": 1.0,
+    "p25": 1.1,
+    "median": 1.3,
+    "p75": 1.6,
+    "p90": 2.1,
+    "band_pos": "밴드 최상단(90% 초과)",
+    "band_quarters": 44
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D04",
@@ -802,8 +1032,36 @@
    "context": {
     "pct_rank": 0.05,
     "hist_years": 11,
-    "fin_q": "2026Q3"
-   }
+    "fin_q": "2026Q3",
+    "role": "보조 지표: 지난 4개 분기 이익 기준이라 이익 정점에서 낮아지는 경향이 있다"
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
+  },
+  {
+   "id": "D07",
+   "label": "반도체 섹터 영업이익률(분기)",
+   "value": 63.6,
+   "unit": "%",
+   "as_of": "2026Q3",
+   "source": "DART 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "chg_qoq": 3.8,
+    "chg_yoy": 42.2,
+    "pct_rank": 1.0,
+    "peak": 63.6,
+    "peak_q": "2026Q3",
+    "from_peak": 0.0,
+    "since": "2016Q1",
+    "trend_2q": "상승"
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D11",
@@ -820,7 +1078,10 @@
     "opm": 55.0,
     "op_yoy": 783.1,
     "quarter": "2026Q3"
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D12",
@@ -837,7 +1098,10 @@
     "opm": 79.7,
     "op_yoy": 632.1,
     "quarter": "2026Q3"
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D13",
@@ -854,7 +1118,10 @@
     "opm": 50.2,
     "op_yoy": 33.9,
     "quarter": "2026Q3"
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D14",
@@ -871,7 +1138,10 @@
     "opm": 22.3,
     "op_yoy": 11.7,
     "quarter": "2026Q3"
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D05",
@@ -886,7 +1156,10 @@
    "context": {
     "weight_yoy": 31.1,
     "value_yoy": 286.3
-   }
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   },
   {
    "id": "D06",
@@ -898,7 +1171,46 @@
    "kind": "deep",
    "released_this_week": false,
    "digits": 1,
-   "context": {}
+   "context": {},
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
+  },
+  {
+   "id": "E01",
+   "label": "다음 주 일정: FOMC 통화정책 결정(12/08~09일 회의)",
+   "value": "미국 동부 12/9(수) · 발표 시각 미기재",
+   "unit": "",
+   "as_of": "2026-12-09",
+   "source": "미국",
+   "kind": "calendar",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "category": "통화정책",
+    "related": null
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
+  },
+  {
+   "id": "E02",
+   "label": "다음 주 일정: 미국 소비자물가(CPI) 2026년 11월분",
+   "value": "12/10(목) 22:30 KST",
+   "unit": "",
+   "as_of": "2026-12-10",
+   "source": "미국",
+   "kind": "calendar",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "category": "물가",
+    "related": null
+   },
+   "obs_date": null,
+   "released_at": null,
+   "release_basis": ""
   }
  ],
  "sources": {
@@ -909,6 +1221,140 @@
   "customs": "ok"
  },
  "extras": {
+  "week_range": {
+   "start": "2026-11-30",
+   "end": "2026-12-04"
+  },
+  "flows": [
+   {
+    "fid": "F01",
+    "name": "외국인",
+    "labels": [
+     "2025-11",
+     "2025-12",
+     "2026-01",
+     "2026-02",
+     "2026-03",
+     "2026-04",
+     "2026-05",
+     "2026-06",
+     "2026-07",
+     "2026-08",
+     "2026-09",
+     "2026-10"
+    ],
+    "values": [
+     -14.5,
+     4.1,
+     0.1,
+     -21.1,
+     -35.9,
+     1.1,
+     -44.7,
+     -48.6,
+     -9.9,
+     -10.2,
+     -21.5,
+     -18.7
+    ]
+   },
+   {
+    "fid": "F02",
+    "name": "기관투자자",
+    "labels": [
+     "2025-11",
+     "2025-12",
+     "2026-01",
+     "2026-02",
+     "2026-03",
+     "2026-04",
+     "2026-05",
+     "2026-06",
+     "2026-07",
+     "2026-08",
+     "2026-09",
+     "2026-10"
+    ],
+    "values": [
+     5.5,
+     4.8,
+     -2.3,
+     14.9,
+     -1.1,
+     9.2,
+     9.2,
+     5.1,
+     4.0,
+     -5.1,
+     4.4,
+     4.7
+    ]
+   },
+   {
+    "fid": "F03",
+    "name": "개인",
+    "labels": [
+     "2025-11",
+     "2025-12",
+     "2026-01",
+     "2026-02",
+     "2026-03",
+     "2026-04",
+     "2026-05",
+     "2026-06",
+     "2026-07",
+     "2026-08",
+     "2026-09",
+     "2026-10"
+    ],
+    "values": [
+     9.3,
+     -9.0,
+     -0.4,
+     4.0,
+     33.6,
+     -15.5,
+     35.1,
+     42.4,
+     5.4,
+     3.2,
+     -14.2,
+     3.3
+    ]
+   },
+   {
+    "fid": "F04",
+    "name": "기타법인",
+    "labels": [
+     "2025-11",
+     "2025-12",
+     "2026-01",
+     "2026-02",
+     "2026-03",
+     "2026-04",
+     "2026-05",
+     "2026-06",
+     "2026-07",
+     "2026-08",
+     "2026-09",
+     "2026-10"
+    ],
+    "values": [
+     -0.4,
+     0.0,
+     2.5,
+     2.2,
+     3.2,
+     5.1,
+     0.2,
+     0.9,
+     0.5,
+     12.0,
+     31.4,
+     10.6
+    ]
+   }
+  ],
   "heatmap": [
    {
     "name": "코스피",
@@ -1232,6 +1678,198 @@
       138.3
      ]
     },
+    "pbr_band": {
+     "labels": [
+      "2016Q1",
+      "2016Q2",
+      "2016Q3",
+      "2016Q4",
+      "2017Q1",
+      "2017Q2",
+      "2017Q3",
+      "2017Q4",
+      "2018Q1",
+      "2018Q2",
+      "2018Q3",
+      "2018Q4",
+      "2019Q1",
+      "2019Q2",
+      "2019Q3",
+      "2019Q4",
+      "2020Q1",
+      "2020Q2",
+      "2020Q3",
+      "2020Q4",
+      "2021Q1",
+      "2021Q2",
+      "2021Q3",
+      "2021Q4",
+      "2022Q1",
+      "2022Q2",
+      "2022Q3",
+      "2022Q4",
+      "2023Q1",
+      "2023Q2",
+      "2023Q3",
+      "2023Q4",
+      "2024Q1",
+      "2024Q2",
+      "2024Q3",
+      "2024Q4",
+      "2025Q1",
+      "2025Q2",
+      "2025Q3",
+      "2025Q4",
+      "2026Q1",
+      "2026Q2",
+      "2026Q3",
+      "2026Q4"
+     ],
+     "values": [
+      1.06,
+      1.14,
+      1.26,
+      1.42,
+      1.51,
+      1.68,
+      1.72,
+      1.59,
+      1.51,
+      1.4,
+      1.28,
+      0.96,
+      1.09,
+      1.1,
+      1.16,
+      1.29,
+      1.11,
+      1.2,
+      1.28,
+      1.75,
+      1.78,
+      1.77,
+      1.54,
+      1.59,
+      1.37,
+      1.08,
+      0.96,
+      0.93,
+      1.08,
+      1.23,
+      1.19,
+      1.38,
+      1.53,
+      1.58,
+      1.14,
+      1.0,
+      1.02,
+      1.18,
+      1.56,
+      2.22,
+      3.13,
+      6.0,
+      3.62,
+      2.17
+     ],
+     "p10": 1.03,
+     "p25": 1.13,
+     "p50": 1.33,
+     "p75": 1.59,
+     "p90": 2.05
+    },
+    "opm": {
+     "labels": [
+      "2016Q1",
+      "2016Q2",
+      "2016Q3",
+      "2016Q4",
+      "2017Q1",
+      "2017Q2",
+      "2017Q3",
+      "2017Q4",
+      "2018Q1",
+      "2018Q2",
+      "2018Q3",
+      "2018Q4",
+      "2019Q1",
+      "2019Q2",
+      "2019Q3",
+      "2019Q4",
+      "2020Q1",
+      "2020Q2",
+      "2020Q3",
+      "2020Q4",
+      "2021Q1",
+      "2021Q2",
+      "2021Q3",
+      "2021Q4",
+      "2022Q1",
+      "2022Q2",
+      "2022Q3",
+      "2022Q4",
+      "2023Q1",
+      "2023Q2",
+      "2023Q3",
+      "2023Q4",
+      "2024Q1",
+      "2024Q2",
+      "2024Q3",
+      "2024Q4",
+      "2025Q1",
+      "2025Q2",
+      "2025Q3",
+      "2025Q4",
+      "2026Q1",
+      "2026Q2",
+      "2026Q3"
+     ],
+     "values": [
+      13.6,
+      15.7,
+      11.4,
+      18.3,
+      21.8,
+      25.3,
+      26.0,
+      26.1,
+      28.8,
+      29.7,
+      31.3,
+      22.0,
+      12.8,
+      11.6,
+      12.0,
+      11.1,
+      11.7,
+      16.5,
+      18.2,
+      14.4,
+      14.5,
+      20.7,
+      23.4,
+      20.4,
+      19.0,
+      20.3,
+      14.5,
+      3.3,
+      -3.9,
+      -3.1,
+      0.9,
+      4.1,
+      11.3,
+      17.6,
+      16.8,
+      15.3,
+      14.7,
+      14.4,
+      21.3,
+      30.9,
+      50.8,
+      59.8,
+      63.6
+     ],
+     "median": 16.8
+    },
     "falsify_defaults": [
      {
       "fact_label": "메모리(HS 854232) 수출 증가율",
@@ -1245,6 +1883,48 @@
      }
     ]
    }
-  ]
+  ],
+  "calendar": {
+   "upcoming": [
+    {
+     "id": "us-fomc-2026-12-09",
+     "date_et": "2026-12-09",
+     "time_et": null,
+     "event_ko": "FOMC 통화정책 결정(12/08~09일 회의)",
+     "category": "통화정책",
+     "scope": "미국",
+     "related_anchor_ids": [],
+     "source_url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "note_ko": "2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 경제전망(SEP) 포함",
+     "date_kst": "2026-12-09",
+     "time_kst": null,
+     "when_ko": "미국 동부 12/9(수) · 발표 시각 미기재",
+     "sort_key": "2026-12-09",
+     "fid": "E01"
+    },
+    {
+     "id": "us-cpi-2026-12-10",
+     "date_et": "2026-12-10",
+     "time_et": "08:30",
+     "event_ko": "미국 소비자물가(CPI) 2026년 11월분",
+     "category": "물가",
+     "scope": "미국",
+     "related_anchor_ids": [],
+     "source_url": "https://www.bls.gov/schedule/news_release/cpi.htm",
+     "date_kst": "2026-12-10",
+     "time_kst": "22:30",
+     "when_ko": "12/10(목) 22:30 KST",
+     "sort_key": "2026-12-10 22:30",
+     "fid": "E02"
+    }
+   ],
+   "warnings": [
+    "국내 일정 파일(config/calendar.yaml)의 마지막 날짜 2026-12-31까지 27일 남음 — 공식 기관 페이지에서 다음 일정을 확인해 추가해야 한다"
+   ],
+   "last_dates": {
+    "국내": "2026-12-31",
+    "미국": "2027-12-10"
+   }
+  }
  }
 }

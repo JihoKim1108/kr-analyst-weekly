@@ -1,0 +1,40 @@
+{
+ "ok": true,
+ "numbers_checked": 147,
+ "numbers_ok": 147,
+ "unknown_ids": 0,
+ "forbidden": 0,
+ "sections": {
+  "review": {
+   "ok": true,
+   "issues": [],
+   "numbers": "0/0"
+  },
+  "macro": {
+   "ok": true,
+   "issues": [],
+   "numbers": "60/60"
+  },
+  "sector": {
+   "ok": true,
+   "issues": [],
+   "numbers": "5/5"
+  },
+  "deep:semis": {
+   "ok": true,
+   "issues": [],
+   "numbers": "36/36"
+  },
+  "risk": {
+   "ok": true,
+   "issues": [],
+   "numbers": "28/28"
+  },
+  "summary": {
+   "ok": true,
+   "issues": [],
+   "numbers": "18/18"
+  }
+ },
+ "critic_applied": 10
+}

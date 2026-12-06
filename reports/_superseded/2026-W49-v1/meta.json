@@ -1,0 +1,9 @@
+{
+ "week": "2026-W49",
+ "data_date": "2026-12-04",
+ "generated": "2026-12-05 14:24 KST",
+ "writer": "claude-opus-5-5",
+ "critic": "claude-sonnet-5-5",
+ "mock_data": false,
+ "mock_llm": false
+}

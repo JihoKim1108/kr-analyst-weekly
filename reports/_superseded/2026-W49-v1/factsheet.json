@@ -1,0 +1,1250 @@
+{
+ "week": "2026-W49",
+ "data_date": "2026-12-04",
+ "facts": [
+  {
+   "id": "M01",
+   "label": "기준금리",
+   "value": 3.25,
+   "unit": "%",
+   "as_of": "2026-12-02",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": true,
+   "digits": 2,
+   "context": {
+    "prev_week": 3.0,
+    "chg_bp": 25.0
+   }
+  },
+  {
+   "id": "M02",
+   "label": "국고채 3년",
+   "value": 3.74,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": true,
+   "digits": 2,
+   "context": {
+    "prev_week": 3.68,
+    "chg_bp": 6.0
+   }
+  },
+  {
+   "id": "M03",
+   "label": "국고채 10년",
+   "value": 3.93,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": true,
+   "digits": 2,
+   "context": {
+    "prev_week": 3.83,
+    "chg_bp": 10.0
+   }
+  },
+  {
+   "id": "M04",
+   "label": "장단기 스프레드(10Y−3Y)",
+   "value": 19.0,
+   "unit": "bp",
+   "as_of": "2026-12-04",
+   "source": "ECOS 가공",
+   "kind": "macro",
+   "released_this_week": true,
+   "digits": 0,
+   "context": {
+    "prev_week": 15.0,
+    "chg_bp": 4.0
+   }
+  },
+  {
+   "id": "M05",
+   "label": "원/달러",
+   "value": 1321.0,
+   "unit": "원",
+   "as_of": "2026-12-04",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": true,
+   "digits": 1,
+   "context": {
+    "prev_week": 1342.7,
+    "chg_pct": -1.6,
+    "vol20": 7.8
+   }
+  },
+  {
+   "id": "M06",
+   "label": "원/100엔",
+   "value": 820.9,
+   "unit": "원",
+   "as_of": "2026-12-04",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": true,
+   "digits": 1,
+   "context": {
+    "prev_week": 843.0,
+    "chg_pct": -2.6
+   }
+  },
+  {
+   "id": "M07",
+   "label": "원/위안",
+   "value": 198.33,
+   "unit": "원",
+   "as_of": "2026-12-04",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": true,
+   "digits": 2,
+   "context": {
+    "prev_week": 201.43,
+    "chg_pct": -1.54
+   }
+  },
+  {
+   "id": "M08",
+   "label": "소비자물가 상승률",
+   "value": 2.7,
+   "unit": "%",
+   "as_of": "2026-11",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 2.8,
+    "chg": -0.1,
+    "3m_avg": 2.8,
+    "1y_ago": 2.4,
+    "pct_rank": 0.73
+   }
+  },
+  {
+   "id": "M09",
+   "label": "근원물가 상승률",
+   "value": 2.8,
+   "unit": "%",
+   "as_of": "2026-11",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 2.8,
+    "chg": 0.1,
+    "3m_avg": 2.8,
+    "1y_ago": 2.3,
+    "pct_rank": 0.81
+   }
+  },
+  {
+   "id": "M10",
+   "label": "경기선행지수 순환변동치",
+   "value": 103.7,
+   "unit": "",
+   "as_of": "2026-10",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 104.1,
+    "chg": -0.4,
+    "3m_avg": 104.0,
+    "1y_ago": 99.6,
+    "pct_rank": 0.97
+   }
+  },
+  {
+   "id": "M11",
+   "label": "경기동행지수 순환변동치",
+   "value": 101.8,
+   "unit": "",
+   "as_of": "2026-10",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 102.2,
+    "chg": -0.4,
+    "3m_avg": 101.9,
+    "1y_ago": 99.5,
+    "pct_rank": 0.99
+   }
+  },
+  {
+   "id": "M12",
+   "label": "총수출 증가율",
+   "value": 93.9,
+   "unit": "%",
+   "as_of": "2026-10",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 84.0,
+    "chg": 9.9,
+    "3m_avg": 82.2,
+    "1y_ago": 3.5,
+    "pct_rank": 1.0
+   }
+  },
+  {
+   "id": "M13",
+   "label": "반도체(HS 8542) 수출 증가율",
+   "value": 203.7,
+   "unit": "%",
+   "as_of": "2026-10",
+   "source": "관세청",
+   "kind": "macro",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 216.5,
+    "chg": -12.7,
+    "3m_avg": 207.8,
+    "1y_ago": 21.6,
+    "pct_rank": 0.99
+   }
+  },
+  {
+   "id": "M14",
+   "label": "메모리(HS 854232) 수출 증가율",
+   "value": 286.3,
+   "unit": "%",
+   "as_of": "2026-10",
+   "source": "관세청",
+   "kind": "macro",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 302.2,
+    "chg": -15.9,
+    "3m_avg": 292.6,
+    "1y_ago": 42.9,
+    "pct_rank": 0.98
+   }
+  },
+  {
+   "id": "M15",
+   "label": "경상수지",
+   "value": 614.6,
+   "unit": "억$",
+   "as_of": "2026-09",
+   "source": "ECOS",
+   "kind": "macro",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "prev": 461.1,
+    "chg": 153.4,
+    "3m_avg": 498.8,
+    "1y_ago": 142.2,
+    "pct_rank": 1.0
+   }
+  },
+  {
+   "id": "S01",
+   "label": "코스피 주간 수익률",
+   "value": 6.6,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 3.6,
+    "3m": -21.6,
+    "ytd": 24.4
+   }
+  },
+  {
+   "id": "S11",
+   "label": "음식료·담배 업종 주간 수익률",
+   "value": -1.7,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -4.8,
+    "3m": -6.5,
+    "ytd": 2.3,
+    "rel_1w": -8.4,
+    "z": -0.48,
+    "pos52": 0.26
+   }
+  },
+  {
+   "id": "S12",
+   "label": "섬유·의류 업종 주간 수익률",
+   "value": 1.2,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -2.5,
+    "3m": -7.4,
+    "ytd": -14.9,
+    "rel_1w": -5.5,
+    "z": -0.26,
+    "pos52": 0.04
+   }
+  },
+  {
+   "id": "S13",
+   "label": "종이·목재 업종 주간 수익률",
+   "value": 2.3,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 0.1,
+    "3m": -18.8,
+    "ytd": -33.4,
+    "rel_1w": -4.4,
+    "z": 0.02,
+    "pos52": 0.04
+   }
+  },
+  {
+   "id": "S14",
+   "label": "화학 업종 주간 수익률",
+   "value": 0.6,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -0.7,
+    "3m": -21.3,
+    "ytd": -7.1,
+    "rel_1w": -6.1,
+    "z": -0.16,
+    "pos52": 0.11
+   }
+  },
+  {
+   "id": "S15",
+   "label": "제약 업종 주간 수익률",
+   "value": -2.2,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -4.8,
+    "3m": -0.1,
+    "ytd": -9.1,
+    "rel_1w": -8.8,
+    "z": -0.4,
+    "pos52": 0.28
+   }
+  },
+  {
+   "id": "S16",
+   "label": "비금속 업종 주간 수익률",
+   "value": 1.3,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -4.2,
+    "3m": -12.7,
+    "ytd": -23.5,
+    "rel_1w": -5.4,
+    "z": -0.34,
+    "pos52": 0.05
+   }
+  },
+  {
+   "id": "S17",
+   "label": "금속 업종 주간 수익률",
+   "value": 4.8,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 1.4,
+    "3m": -24.1,
+    "ytd": -20.3,
+    "rel_1w": -1.9,
+    "z": 0.07,
+    "pos52": 0.11
+   }
+  },
+  {
+   "id": "S18",
+   "label": "기계·장비 업종 주간 수익률",
+   "value": 7.6,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 6.7,
+    "3m": -31.1,
+    "ytd": -23.0,
+    "rel_1w": 1.0,
+    "z": 0.61,
+    "pos52": 0.09
+   }
+  },
+  {
+   "id": "S19",
+   "label": "전기전자 업종 주간 수익률",
+   "value": 8.8,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 5.2,
+    "3m": -24.7,
+    "ytd": 60.8,
+    "rel_1w": 2.2,
+    "z": -0.18,
+    "pos52": 0.31
+   }
+  },
+  {
+   "id": "S20",
+   "label": "의료·정밀기기 업종 주간 수익률",
+   "value": 8.4,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 35.4,
+    "3m": 16.1,
+    "ytd": 33.5,
+    "rel_1w": 1.7,
+    "z": 1.96,
+    "pos52": 0.58
+   }
+  },
+  {
+   "id": "S21",
+   "label": "운송장비·부품 업종 주간 수익률",
+   "value": 3.5,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -0.4,
+    "3m": -29.8,
+    "ytd": -29.3,
+    "rel_1w": -3.1,
+    "z": 0.03,
+    "pos52": 0.06
+   }
+  },
+  {
+   "id": "S22",
+   "label": "유통 업종 주간 수익률",
+   "value": 5.9,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 0.9,
+    "3m": -17.7,
+    "ytd": 6.2,
+    "rel_1w": -0.7,
+    "z": -0.2,
+    "pos52": 0.1
+   }
+  },
+  {
+   "id": "S23",
+   "label": "전기·가스 업종 주간 수익률",
+   "value": -1.8,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -12.8,
+    "3m": -17.6,
+    "ytd": -39.6,
+    "rel_1w": -8.4,
+    "z": -0.78,
+    "pos52": 0.0
+   }
+  },
+  {
+   "id": "S24",
+   "label": "건설 업종 주간 수익률",
+   "value": 7.8,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 0.3,
+    "3m": -27.8,
+    "ytd": 19.5,
+    "rel_1w": 1.1,
+    "z": -0.24,
+    "pos52": 0.15
+   }
+  },
+  {
+   "id": "S25",
+   "label": "운송·창고 업종 주간 수익률",
+   "value": 2.8,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 5.7,
+    "3m": 4.3,
+    "ytd": 14.3,
+    "rel_1w": -3.8,
+    "z": 0.13,
+    "pos52": 0.62
+   }
+  },
+  {
+   "id": "S26",
+   "label": "통신 업종 주간 수익률",
+   "value": 3.3,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -12.6,
+    "3m": -18.3,
+    "ytd": 4.6,
+    "rel_1w": -3.3,
+    "z": -1.15,
+    "pos52": 0.14
+   }
+  },
+  {
+   "id": "S27",
+   "label": "금융 업종 주간 수익률",
+   "value": 6.8,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 5.6,
+    "3m": -15.1,
+    "ytd": 22.0,
+    "rel_1w": 0.2,
+    "z": 0.33,
+    "pos52": 0.33
+   }
+  },
+  {
+   "id": "S28",
+   "label": "증권 업종 주간 수익률",
+   "value": 3.2,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 10.2,
+    "3m": -17.8,
+    "ytd": 0.5,
+    "rel_1w": -3.4,
+    "z": 0.51,
+    "pos52": 0.11
+   }
+  },
+  {
+   "id": "S29",
+   "label": "보험 업종 주간 수익률",
+   "value": 10.5,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 4.3,
+    "3m": -12.7,
+    "ytd": 39.1,
+    "rel_1w": 3.9,
+    "z": -0.01,
+    "pos52": 0.38
+   }
+  },
+  {
+   "id": "S30",
+   "label": "일반서비스 업종 주간 수익률",
+   "value": 2.4,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 4.6,
+    "3m": 5.0,
+    "ytd": 7.5,
+    "rel_1w": -4.2,
+    "z": 0.12,
+    "pos52": 0.47
+   }
+  },
+  {
+   "id": "S31",
+   "label": "IT 서비스 업종 주간 수익률",
+   "value": 2.6,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -1.6,
+    "3m": -11.5,
+    "ytd": -16.2,
+    "rel_1w": -4.0,
+    "z": -0.2,
+    "pos52": 0.11
+   }
+  },
+  {
+   "id": "S32",
+   "label": "오락·문화 업종 주간 수익률",
+   "value": -6.3,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 8.6,
+    "3m": -4.4,
+    "ytd": -41.6,
+    "rel_1w": -13.0,
+    "z": 0.53,
+    "pos52": 0.08
+   }
+  },
+  {
+   "id": "S33",
+   "label": "부동산 업종 주간 수익률",
+   "value": -1.3,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": -3.1,
+    "3m": -15.8,
+    "ytd": -23.0,
+    "rel_1w": -7.9,
+    "z": -0.27,
+    "pos52": 0.0
+   }
+  },
+  {
+   "id": "S02",
+   "label": "코스피 상회 업종 수(주간)",
+   "value": 6,
+   "unit": "개",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 0,
+   "context": {
+    "total": 23
+   }
+  },
+  {
+   "id": "S03",
+   "label": "상대강도 변화 z-score 최고: 의료·정밀기기",
+   "value": 2.0,
+   "unit": "",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {}
+  },
+  {
+   "id": "S04",
+   "label": "상대강도 변화 z-score 최저: 통신",
+   "value": -1.1,
+   "unit": "",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "sector",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {}
+  },
+  {
+   "id": "D01",
+   "label": "반도체 바스켓 주간 수익률",
+   "value": 8.6,
+   "unit": "%",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m": 3.1,
+    "3m": -26.2,
+    "kospi_3m": -21.6
+   }
+  },
+  {
+   "id": "D02",
+   "label": "반도체 바스켓 3개월 상대수익률",
+   "value": -4.6,
+   "unit": "%p",
+   "as_of": "2026-12-04",
+   "source": "KRX 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "1m_rel": -0.5
+   }
+  },
+  {
+   "id": "D03",
+   "label": "반도체 섹터 PBR",
+   "value": 2.2,
+   "unit": "배",
+   "as_of": "2026-12-04",
+   "source": "KRX·DART 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "pct_rank": 0.52,
+    "hist_years": 11,
+    "fin_q": "2026Q3"
+   }
+  },
+  {
+   "id": "D04",
+   "label": "반도체 섹터 PER(4개 분기 합산)",
+   "value": 5.0,
+   "unit": "배",
+   "as_of": "2026-12-04",
+   "source": "KRX·DART 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "pct_rank": 0.05,
+    "hist_years": 11,
+    "fin_q": "2026Q3"
+   }
+  },
+  {
+   "id": "D11",
+   "label": "삼성전자 PBR",
+   "value": 1.8,
+   "unit": "배",
+   "as_of": "2026-12-04",
+   "source": "KRX·DART 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "per": 5.2,
+    "opm": 55.0,
+    "op_yoy": 783.1,
+    "quarter": "2026Q3"
+   }
+  },
+  {
+   "id": "D12",
+   "label": "SK하이닉스 PBR",
+   "value": 2.9,
+   "unit": "배",
+   "as_of": "2026-12-04",
+   "source": "KRX·DART 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "per": 4.7,
+    "opm": 79.7,
+    "op_yoy": 632.1,
+    "quarter": "2026Q3"
+   }
+  },
+  {
+   "id": "D13",
+   "label": "한미반도체 PBR",
+   "value": 20.6,
+   "unit": "배",
+   "as_of": "2026-12-04",
+   "source": "KRX·DART 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "per": 84.3,
+    "opm": 50.2,
+    "op_yoy": 33.9,
+    "quarter": "2026Q3"
+   }
+  },
+  {
+   "id": "D14",
+   "label": "DB하이텍 PBR",
+   "value": 1.3,
+   "unit": "배",
+   "as_of": "2026-12-04",
+   "source": "KRX·DART 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "per": 11.6,
+    "opm": 22.3,
+    "op_yoy": 11.7,
+    "quarter": "2026Q3"
+   }
+  },
+  {
+   "id": "D05",
+   "label": "메모리 수출 단가 대용치 전년동월비",
+   "value": 194.6,
+   "unit": "%",
+   "as_of": "2026-10",
+   "source": "관세청 가공",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {
+    "weight_yoy": 31.1,
+    "value_yoy": 286.3
+   }
+  },
+  {
+   "id": "D06",
+   "label": "반도체 이번 주 신규 수출 데이터",
+   "value": "없음",
+   "unit": "",
+   "as_of": "2026-10",
+   "source": "관세청",
+   "kind": "deep",
+   "released_this_week": false,
+   "digits": 1,
+   "context": {}
+  }
+ ],
+ "sources": {
+  "ecos": "ok",
+  "krx": "ok",
+  "krx_stock": "ok",
+  "dart": "ok",
+  "customs": "ok"
+ },
+ "extras": {
+  "heatmap": [
+   {
+    "name": "코스피",
+    "fid": "S01",
+    "1w": 6.6,
+    "1m": 3.6,
+    "3m": -21.6,
+    "ytd": 24.4,
+    "z": null
+   },
+   {
+    "name": "음식료·담배",
+    "fid": "S11",
+    "1w": -1.7,
+    "1m": -4.8,
+    "3m": -6.5,
+    "ytd": 2.3,
+    "z": -0.5
+   },
+   {
+    "name": "섬유·의류",
+    "fid": "S12",
+    "1w": 1.2,
+    "1m": -2.5,
+    "3m": -7.4,
+    "ytd": -14.9,
+    "z": -0.3
+   },
+   {
+    "name": "종이·목재",
+    "fid": "S13",
+    "1w": 2.3,
+    "1m": 0.1,
+    "3m": -18.8,
+    "ytd": -33.4,
+    "z": 0.0
+   },
+   {
+    "name": "화학",
+    "fid": "S14",
+    "1w": 0.6,
+    "1m": -0.7,
+    "3m": -21.3,
+    "ytd": -7.1,
+    "z": -0.2
+   },
+   {
+    "name": "제약",
+    "fid": "S15",
+    "1w": -2.2,
+    "1m": -4.8,
+    "3m": -0.1,
+    "ytd": -9.1,
+    "z": -0.4
+   },
+   {
+    "name": "비금속",
+    "fid": "S16",
+    "1w": 1.3,
+    "1m": -4.2,
+    "3m": -12.7,
+    "ytd": -23.5,
+    "z": -0.3
+   },
+   {
+    "name": "금속",
+    "fid": "S17",
+    "1w": 4.8,
+    "1m": 1.4,
+    "3m": -24.1,
+    "ytd": -20.3,
+    "z": 0.1
+   },
+   {
+    "name": "기계·장비",
+    "fid": "S18",
+    "1w": 7.6,
+    "1m": 6.7,
+    "3m": -31.1,
+    "ytd": -23.0,
+    "z": 0.6
+   },
+   {
+    "name": "전기전자",
+    "fid": "S19",
+    "1w": 8.8,
+    "1m": 5.2,
+    "3m": -24.7,
+    "ytd": 60.8,
+    "z": -0.2
+   },
+   {
+    "name": "의료·정밀기기",
+    "fid": "S20",
+    "1w": 8.4,
+    "1m": 35.4,
+    "3m": 16.1,
+    "ytd": 33.5,
+    "z": 2.0
+   },
+   {
+    "name": "운송장비·부품",
+    "fid": "S21",
+    "1w": 3.5,
+    "1m": -0.4,
+    "3m": -29.8,
+    "ytd": -29.3,
+    "z": 0.0
+   },
+   {
+    "name": "유통",
+    "fid": "S22",
+    "1w": 5.9,
+    "1m": 0.9,
+    "3m": -17.7,
+    "ytd": 6.2,
+    "z": -0.2
+   },
+   {
+    "name": "전기·가스",
+    "fid": "S23",
+    "1w": -1.8,
+    "1m": -12.8,
+    "3m": -17.6,
+    "ytd": -39.6,
+    "z": -0.8
+   },
+   {
+    "name": "건설",
+    "fid": "S24",
+    "1w": 7.8,
+    "1m": 0.3,
+    "3m": -27.8,
+    "ytd": 19.5,
+    "z": -0.2
+   },
+   {
+    "name": "운송·창고",
+    "fid": "S25",
+    "1w": 2.8,
+    "1m": 5.7,
+    "3m": 4.3,
+    "ytd": 14.3,
+    "z": 0.1
+   },
+   {
+    "name": "통신",
+    "fid": "S26",
+    "1w": 3.3,
+    "1m": -12.6,
+    "3m": -18.3,
+    "ytd": 4.6,
+    "z": -1.1
+   },
+   {
+    "name": "금융",
+    "fid": "S27",
+    "1w": 6.8,
+    "1m": 5.6,
+    "3m": -15.1,
+    "ytd": 22.0,
+    "z": 0.3
+   },
+   {
+    "name": "증권",
+    "fid": "S28",
+    "1w": 3.2,
+    "1m": 10.2,
+    "3m": -17.8,
+    "ytd": 0.5,
+    "z": 0.5
+   },
+   {
+    "name": "보험",
+    "fid": "S29",
+    "1w": 10.5,
+    "1m": 4.3,
+    "3m": -12.7,
+    "ytd": 39.1,
+    "z": -0.0
+   },
+   {
+    "name": "일반서비스",
+    "fid": "S30",
+    "1w": 2.4,
+    "1m": 4.6,
+    "3m": 5.0,
+    "ytd": 7.5,
+    "z": 0.1
+   },
+   {
+    "name": "IT 서비스",
+    "fid": "S31",
+    "1w": 2.6,
+    "1m": -1.6,
+    "3m": -11.5,
+    "ytd": -16.2,
+    "z": -0.2
+   },
+   {
+    "name": "오락·문화",
+    "fid": "S32",
+    "1w": -6.3,
+    "1m": 8.6,
+    "3m": -4.4,
+    "ytd": -41.6,
+    "z": 0.5
+   },
+   {
+    "name": "부동산",
+    "fid": "S33",
+    "1w": -1.3,
+    "1m": -3.1,
+    "3m": -15.8,
+    "ytd": -23.0,
+    "z": -0.3
+   }
+  ],
+  "deep": [
+   {
+    "name": "반도체",
+    "stocks": [
+     {
+      "name": "삼성전자",
+      "pbr": 1.8,
+      "per": 5.2,
+      "opm": 55.0,
+      "op_yoy": 783.1,
+      "q": "2026Q3",
+      "fid": "D11"
+     },
+     {
+      "name": "SK하이닉스",
+      "pbr": 2.9,
+      "per": 4.7,
+      "opm": 79.7,
+      "op_yoy": 632.1,
+      "q": "2026Q3",
+      "fid": "D12"
+     },
+     {
+      "name": "한미반도체",
+      "pbr": 20.6,
+      "per": 84.3,
+      "opm": 50.2,
+      "op_yoy": 33.9,
+      "q": "2026Q3",
+      "fid": "D13"
+     },
+     {
+      "name": "DB하이텍",
+      "pbr": 1.3,
+      "per": 11.6,
+      "opm": 22.3,
+      "op_yoy": 11.7,
+      "q": "2026Q3",
+      "fid": "D14"
+     }
+    ],
+    "chart": {
+     "labels": [
+      "2025-10",
+      "2025-11",
+      "2025-12",
+      "2026-01",
+      "2026-02",
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10"
+     ],
+     "export_yoy": [
+      42.9,
+      57.7,
+      69.8,
+      154.1,
+      234.6,
+      210.1,
+      261.6,
+      240.1,
+      252.8,
+      270.4,
+      289.3,
+      302.2,
+      286.3
+     ]
+    },
+    "rs": {
+     "labels": [
+      "2025-12",
+      "2026-01",
+      "2026-02",
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12"
+     ],
+     "values": [
+      100.0,
+      113.1,
+      119.8,
+      116.2,
+      122.9,
+      151.2,
+      168.3,
+      154.0,
+      145.4,
+      155.9,
+      149.4,
+      135.8,
+      138.3
+     ]
+    },
+    "falsify_defaults": [
+     {
+      "fact_label": "메모리(HS 854232) 수출 증가율",
+      "op": "<",
+      "threshold": 0
+     },
+     {
+      "fact_label": "반도체 바스켓 3개월 상대수익률",
+      "op": "<",
+      "threshold": 0
+     }
+    ]
+   }
+  ]
+ }
+}

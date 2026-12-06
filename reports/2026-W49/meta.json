@@ -1,9 +1,17 @@
 {
- "week": "2026-W49",
- "data_date": "2026-12-04",
- "generated": "2026-12-05 14:24 KST",
- "writer": "claude-opus-5-5",
- "critic": "claude-sonnet-5-5",
- "mock_data": false,
- "mock_llm": false
+  "week": "2026-W49",
+  "data_date": "2026-12-04",
+  "generated": "2026-12-06 16:51 KST",
+  "writer": "claude-opus-5-5",
+  "critic": "claude-sonnet-5-5",
+  "mock_data": false,
+  "mock_llm": false,
+  "warnings": [
+    "국내 일정 파일(config/calendar.yaml)의 마지막 날짜 2026-12-31까지 27일 남음 — 공식 기관 페이지에서 다음 일정을 확인해 추가해야 한다"
+  ],
+  "correction": {
+    "at": "2026-12-06 17:40 KST",
+    "text": "1판은 한국은행 기준금리 결정을 12월 2일·이번 주의 인상으로 잘못 적었습니다. 실제 결정은 11월 26일 금융통화위원회이며, 공식 발표 일정과 시점 검사를 적용해 같은 데이터 기준일로 다시 작성했습니다.",
+    "previous": "2026-W49-v1"
+  }
 }

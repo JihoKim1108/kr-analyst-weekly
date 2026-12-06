@@ -302,9 +302,14 @@ def tidy_text(page: str) -> str:
         elif skip:
             out.append(part)
         else:
-            part = _MINUS_RE.sub("\u2212", part)
-            out.append(_THOUSANDS_RE.sub(lambda m: f"{int(m.group(1)):,}{m.group(2)}", part))
+            out.append(tidy_plain(part))
     return "".join(out)
+
+
+def tidy_plain(text: str) -> str:
+    """보이는 글(요약 복사용 일반 텍스트 포함)의 숫자 표기 정리."""
+    text = _MINUS_RE.sub("\u2212", text)
+    return _THOUSANDS_RE.sub(lambda m: f"{int(m.group(1)):,}{m.group(2)}", text)
 
 
 def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[dict], latest: bool,
@@ -369,8 +374,8 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
                          "src": e["source_url"], "note": e.get("note_ko", "")})
     risk_head, risk_body = split_heading(secs.get("risk", ""), SECTION_TITLES["risk"])
     risk_html = fn.html(risk_body)
-    summary_text = "\n".join([summ["title"]] + [f"- {plain(b)}" for b in summ["bullets"]] +
-                             ([f"결론: {plain(summ['concl'])}"] if summ["concl"] else []) + [page_url or SITE_URL])
+    summary_text = tidy_plain("\n".join([summ["title"]] + [f"- {plain(b)}" for b in summ["bullets"]] +
+                             ([f"결론: {plain(summ['concl'])}"] if summ["concl"] else []) + [page_url or SITE_URL]))
     sources = ("<ul><li>한국거래소 KRX OPEN API(업종지수·종목 시가총액, 가공값만 게시)</li><li>한국은행 ECOS(금리·환율·물가·경기, "
                "투자자별 주식거래는 한국거래소 작성 자료의 ECOS 재수록본)</li><li>관세청 수출입 무역통계(공공데이터포털)</li>"
                "<li>금융감독원 DART(분기 재무)</li><li>일정: 한국은행 금융통화위원회·국가데이터처 보도계획·미국 연준·BLS 공식 일정표</li></ul>"

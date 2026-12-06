@@ -179,6 +179,8 @@ def test_tidy_text_and_minus_check():
     head = partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR="")
     foot = partial("site-footer.html", SOURCES="<p>a</p>", DISCLAIMER="<p>b</p>", GENERATED="<p>c</p>")
     assert "ASCII hyphen used as minus sign in visible text" in check_page(head + "<p>수익률 -26.2%</p>" + foot)
+    from kraw.render import tidy_plain
+    assert tidy_plain("원/달러는 1321.0원, -1.6%") == "원/달러는 1,321.0원, −1.6%"
 
 
 def test_rendered_style_frequency_per_section():

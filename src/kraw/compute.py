@@ -32,6 +32,7 @@ class Inputs:
     prev: FactSheet | None = None
     prev_thesis: list[dict] = field(default_factory=list)
     calendar: list[dict] = field(default_factory=list)  # config/calendar.yaml events (발표 일정 포함)
+    flows: dict[str, SourceResult] = field(default_factory=dict)  # Fact ID → ECOS 901Y055 월간 순매수(백만원)
 
 
 # ───────────────────────── 기본 계산 (단위 테스트 대상) ─────────────────────────
@@ -282,6 +283,101 @@ def macro_facts(fs: FactSheet, inp: Inputs, monthly: dict, daily: dict, err: dic
                     digits=c["digits"], context=ctx, obs_date=as_of, released_at=rel, release_basis=basis))
 
 
+def _monthly_release(inp: Inputs, fid: str, as_of: str, old) -> tuple[str | None, str, bool]:
+    """월간 지표의 (발표일, 판정 근거, 이번 주 신규). macro_facts와 같은 규칙."""
+    rel = calendar_release(inp.calendar, fid, as_of)
+    if rel:
+        return rel, "공식 발표 일정", in_week(rel, inp.data_date)
+    if old is not None and old.as_of != as_of:
+        return None, "직전 회차 이후 갱신", True
+    if old is not None and old.as_of == as_of:
+        return old.released_at, old.release_basis or "발표일 미상", in_week(old.released_at, inp.data_date)
+    return None, "발표일 미상", False
+
+
+def flow_facts(fs: FactSheet, inp: Inputs) -> None:
+    """투자자별 월간 순매수(RV-10). 조원 단위 가공값만 Fact로 남긴다."""
+    cfg = inp.series_cfg.get("flows")
+    if not cfg:
+        return
+    rows = []
+    for it in cfg["investors"]:
+        fid, name = it["fact"], it["name"]
+        label = f"{name} 주식 순매수(월간)"
+        r = inp.flows.get(fid)
+        if not r or not r.ok:
+            fs.add(Fact(fid, label, None, "조원", None, "ECOS(한국거래소)", "missing",
+                        context={"error": r.error if r else "미수집"}))
+            continue
+        s = (r.data["value"] * cfg["scale"]).dropna()
+        v, as_of = float(s.iloc[-1]), s.index[-1].strftime("%Y-%m")
+        old = inp.prev.get(fid) if inp.prev else None
+        rel, basis, new = _monthly_release(inp, fid, as_of, old)
+        ctx = {"prev": float(s.iloc[-2]) if len(s) > 1 else None,
+               "sum_3m": float(s.iloc[-3:].sum()) if len(s) >= 3 else None,
+               "sum_12m": float(s.iloc[-12:].sum()) if len(s) >= 12 else None,
+               "direction": "순매수" if v > 0 else ("순매도" if v < 0 else "균형")}
+        fs.add(Fact(fid, label, v, "조원", as_of, "ECOS(한국거래소) 가공", "flow", released_this_week=new,
+                    digits=1, context=ctx, obs_date=as_of, released_at=rel, release_basis=basis))
+        tail = s.iloc[-12:]
+        rows.append({"fid": fid, "name": name, "labels": [t.strftime("%Y-%m") for t in tail.index],
+                     "values": [round(float(x), 1) for x in tail]})
+    if rows:
+        fs.extras["flows"] = rows
+
+
+BAND_Q = (0.1, 0.25, 0.5, 0.75, 0.9)
+
+
+def band(values: pd.Series) -> dict | None:
+    """분기말 PBR 분포의 분위수(RV-11). 8개 분기 미만이면 None."""
+    v = values.dropna()
+    if len(v) < 8:
+        return None
+    return {f"p{int(q * 100)}": float(v.quantile(q)) for q in BAND_Q}
+
+
+def band_position(x: float | None, b: dict | None) -> str | None:
+    if x is None or b is None:
+        return None
+    if x < b["p10"]:
+        return "밴드 최하단(10% 미만)"
+    if x < b["p25"]:
+        return "밴드 하단(10~25%)"
+    if x <= b["p75"]:
+        return "밴드 중간(25~75%)"
+    if x <= b["p90"]:
+        return "밴드 상단(75~90%)"
+    return "밴드 최상단(90% 초과)"
+
+
+def sector_opm(fin: pd.DataFrame, codes: list[str]) -> pd.Series:
+    """분기별 섹터 영업이익률(%) = Σ영업이익 ÷ Σ매출. 바스켓 종목 모두의 값이 있는 분기만."""
+    f = fin[fin["stock"].isin(codes)].dropna(subset=["op", "revenue"])
+    have = f.groupby("period")["stock"].nunique()
+    full = have[have == f["stock"].nunique()].index
+    g = f[f["period"].isin(full)].groupby("period")[["op", "revenue"]].sum()
+    g = g[g["revenue"] > 0]
+    return (g["op"] / g["revenue"] * 100).sort_index()
+
+
+def opm_cycle(s: pd.Series) -> dict | None:
+    """영업이익률 사이클 위치: 수준·백분위·분기 변화·정점 대비(RV-11)."""
+    s = s.dropna()
+    if len(s) < 8:
+        return None
+    v = float(s.iloc[-1])
+    yago = s[s.index == s.index[-1] - 4]
+    peak_q = s.idxmax()
+    return {"quarter": str(s.index[-1]), "value": v,
+            "chg_qoq": v - float(s.iloc[-2]),
+            "chg_yoy": v - float(yago.iloc[0]) if len(yago) else None,
+            "pct_rank": pct_rank(s, v), "peak": float(s.max()), "peak_q": str(peak_q),
+            "from_peak": v - float(s.max()), "since": str(s.index[0]),
+            "trend_2q": "상승" if v > float(s.iloc[-2]) > float(s.iloc[-3]) else
+                        ("하락" if v < float(s.iloc[-2]) < float(s.iloc[-3]) else "혼조")}
+
+
 def _weekly(inp: Inputs) -> pd.DataFrame | None:
     if not inp.krx_idx or not inp.krx_idx.ok:
         return None
@@ -384,7 +480,7 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
     # 밸류에이션: 시가총액(KRX) ÷ DART 재무
     fin = inp.dart.data if inp.dart and inp.dart.ok else None
     if fin is None or stk is None or caps is None or caps.empty:
-        for n, lab, u in ((3, "섹터 PBR", "배"), (4, "섹터 PER(4개 분기 합산)", "배")):
+        for n, lab, u in ((3, "섹터 PBR", "배"), (4, "섹터 PER(4개 분기 합산)", "배"), (7, "섹터 영업이익률(분기)", "%")):
             fs.add(Fact(D(n), f"{name} {lab}", None, u, None, "KRX·DART", "missing"))
     else:
         hist_pbr, hist_per, cur = [], [], {}
@@ -397,10 +493,31 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
             cur = {"pbr": pb, "per": pe, "q": str(q)}
         hp, he = pd.Series(hist_pbr, dtype=float), pd.Series(hist_per, dtype=float)
         yrs = round((caps.index[-1] - caps.index[0]).days / 365.25)
-        fs.add(Fact(D(3), f"{name} 섹터 PBR", cur["pbr"], "배", as_of, "KRX·DART 가공", "deep",
-                    context={"pct_rank": pct_rank(hp, cur["pbr"]), "hist_years": yrs, "fin_q": cur["q"]}))
+        # PBR 밴드: 분기말(분기마다 마지막 관측) 분포. 최근 주간 관측이 분포를 과대 대표하지 않게 한다.
+        hq = pd.Series(hist_pbr, index=caps.index, dtype=float).dropna()
+        hq = hq.groupby(hq.index.to_period("Q")).last()
+        bd = band(hq)
+        pctx = {"pct_rank": pct_rank(hq, cur["pbr"]), "hist_years": yrs, "fin_q": cur["q"]}
+        if bd:
+            pctx.update({"p10": bd["p10"], "p25": bd["p25"], "median": bd["p50"], "p75": bd["p75"], "p90": bd["p90"],
+                         "band_pos": band_position(cur["pbr"], bd), "band_quarters": len(hq)})
+            ex["pbr_band"] = {"labels": [str(q) for q in hq.index], "values": [round(float(x), 2) for x in hq],
+                              **{k: round(v, 2) for k, v in bd.items()}}
+        fs.add(Fact(D(3), f"{name} 섹터 PBR", cur["pbr"], "배", as_of, "KRX·DART 가공", "deep", context=pctx))
         fs.add(Fact(D(4), f"{name} 섹터 PER(4개 분기 합산)", cur["per"], "배", as_of, "KRX·DART 가공", "deep",
-                    context={"pct_rank": pct_rank(he[he > 0], cur["per"]), "hist_years": yrs, "fin_q": cur["q"]}))
+                    context={"pct_rank": pct_rank(he[he > 0], cur["per"]), "hist_years": yrs, "fin_q": cur["q"],
+                             "role": "보조 지표: 지난 4개 분기 이익 기준이라 이익 정점에서 낮아지는 경향이 있다"}))
+        oc = opm_cycle(sector_opm(fin, list(caps.columns)))
+        if oc:
+            fs.add(Fact(D(7), f"{name} 섹터 영업이익률(분기)", oc["value"], "%", oc["quarter"], "DART 가공", "deep",
+                        context={"chg_qoq": oc["chg_qoq"], "chg_yoy": oc["chg_yoy"], "pct_rank": oc["pct_rank"],
+                                 "peak": oc["peak"], "peak_q": oc["peak_q"], "from_peak": oc["from_peak"],
+                                 "since": oc["since"], "trend_2q": oc["trend_2q"]}))
+            so = sector_opm(fin, list(caps.columns))
+            ex["opm"] = {"labels": [str(q) for q in so.index], "values": [round(float(x), 1) for x in so],
+                         "median": round(float(so.median()), 1)}
+        else:
+            fs.add(Fact(D(7), f"{name} 섹터 영업이익률(분기)", None, "%", None, "DART", "missing"))
         last_caps = caps.iloc[-1]
         for j, code in enumerate(codes):
             f = fin[fin["stock"] == code].sort_values("period")
@@ -471,13 +588,30 @@ def thesis_facts(fs: FactSheet, inp: Inputs) -> None:
                              "stance": th.get("stance"), "fact": f.id}))
 
 
+def calendar_facts(fs: FactSheet, inp: Inputs) -> None:
+    """다음 7일 공식 일정(RV-06) → E Fact(값 = 한국 시각 표시) + 렌더용 extras."""
+    if not inp.calendar:
+        return
+    from . import calendar as kcal
+
+    cal = {"events": inp.calendar}
+    ev = kcal.upcoming(inp.data_date, cal)
+    for i, e in enumerate(ev, start=1):
+        fs.add(Fact(f"E{i:02d}", f"다음 주 일정: {e['event_ko']}", e["when_ko"], "", e["date_kst"], e.get("scope", ""),
+                    "calendar", context={"category": e.get("category"), "related": ", ".join(e.get("related_anchor_ids") or []) or None}))
+    fs.extras["calendar"] = {"upcoming": [{**e, "fid": f"E{i:02d}"} for i, e in enumerate(ev, start=1)],
+                             "warnings": kcal.horizon_warning(inp.data_date, cal), "last_dates": kcal.last_dates(cal)}
+
+
 def build(inp: Inputs) -> tuple[FactSheet, dict]:
     fs = FactSheet(week=inp.week, data_date=inp.data_date.isoformat())
     monthly, daily, err = build_series(inp)
     macro_facts(fs, inp, monthly, daily, err)
+    flow_facts(fs, inp)
     sector_facts(fs, inp)
     deep_facts(fs, inp, monthly)
     thesis_facts(fs, inp)
+    calendar_facts(fs, inp)
     for name, r in [("ecos", None), ("krx", inp.krx_idx), ("krx_stock", inp.krx_stk), ("dart", inp.dart)]:
         if name == "ecos":
             bad = [k for k, v in inp.ecos.items() if not v.ok]

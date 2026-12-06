@@ -93,6 +93,19 @@ def _week_of(d: str) -> tuple[int, int] | None:
         return None
 
 
+def _dates_in(text: str, data_date: str) -> list[str]:
+    year = int(data_date[:4])
+    found = [m.group(0) for m in ISO_RE.finditer(text)]
+    for rx in (MD_RE, SLASH_RE):
+        for m in rx.finditer(text):
+            mo, da = int(m.group(1)), int(m.group(2))
+            if 1 <= mo <= 12 and 1 <= da <= 31:
+                y = year - 1 if mo == 12 and data_date[5:7] == "01" else year
+                y = y + 1 if mo == 1 and data_date[5:7] == "12" else y
+                found.append(f"{y}-{mo:02d}-{da:02d}")
+    return found
+
+
 def timing_issues(sentence: str, fs: FactSheet) -> list[str]:
     """서술 속 날짜와 '이번 주/지난주/같은 주' 표현이 인용한 Fact의 발표·결정일과 모순되는지 검사한다."""
     ids = {f.id: f for f in fs.facts}
@@ -109,16 +122,11 @@ def timing_issues(sentence: str, fs: FactSheet) -> list[str]:
                 allowed.add(d[:10])
         if f.context.get("decided_on"):
             allowed.add(str(f.context["decided_on"]))
+    for f in cited:  # 일정 Fact: 라벨·값에 적힌 날짜(회의 기간 등)도 그 일정의 날짜다
+        if f.kind == "calendar":
+            allowed |= set(_dates_in(f"{f.label} {f.value}", fs.data_date))
     body = ID_RE.sub(" ", sentence)
-    found: list[str] = []
-    for m in ISO_RE.finditer(body):
-        found.append(m.group(0))
-    for rx in (MD_RE, SLASH_RE):
-        for m in rx.finditer(body):
-            mo, da = int(m.group(1)), int(m.group(2))
-            if 1 <= mo <= 12 and 1 <= da <= 31:
-                y = year - 1 if mo == 12 and fs.data_date[5:7] == "01" else year
-                found.append(f"{y}-{mo:02d}-{da:02d}")
+    found = _dates_in(body, fs.data_date)
     for d in found:
         if d not in allowed:
             out.append(f"날짜 {d}가 인용한 Fact의 발표·결정일/관측일({', '.join(sorted(a for a in allowed if a != fs.data_date)) or '없음'})과 맞지 않음")
@@ -137,9 +145,59 @@ def timing_issues(sentence: str, fs: FactSheet) -> list[str]:
     return out
 
 
+# ───────────── 문체(RV-14)와 밸류에이션 근거 구조(RV-11) ─────────────
+HYPO_RE = re.compile(r"가설")
+HEDGE_RE = re.compile(r"가설|불확실|단정(?:하기|할 수)\s*(?:어렵|없)|확인(?:되지 않|할 수 없|하지 못)|알 수 없|단언(?:하기|할 수)")
+PER_JUDGE_RE = re.compile(r"저평가|고평가|싸다|싸게|비싸|부담|매력|할인|할증|낮은 편|높은 편")
+PER_CAVEAT_RE = re.compile(r"보조|정점|사이클|이익 고점|고점")
+
+
+def style_issues(text: str) -> list[dict]:
+    """'가설'은 섹션당 1회, 불확실성 고지 문장은 섹션당 1개까지. 초과분 문장을 돌려준다."""
+    out, hypo, hedge = [], 0, 0
+    for sent in sentences(text):
+        if sent.startswith("#"):
+            continue
+        h = len(HYPO_RE.findall(sent))
+        g = bool(HEDGE_RE.search(sent))
+        over_h = h > 0 and hypo + h > 1
+        over_g = g and hedge >= 1
+        hypo += h
+        hedge += g
+        if over_h or over_g:
+            out.append({"type": "style", "sentence": sent,
+                        "detail": "'가설'은 섹션당 1회" if over_h else "불확실성 고지는 섹션당 1회"})
+    return out
+
+
+def deep_basis_ids(fs: FactSheet, key_prefix: str = "D") -> tuple[list[str], str | None]:
+    """심층 판단의 필수 근거(PBR 밴드 D03, 영업이익률 사이클 D07)와 보조 지표(PER D04) ID."""
+    need = [fid for fid in ("D03", "D07") if (f := fs.get(fid)) is not None and f.kind != "missing"]
+    return need, ("D04" if fs.get("D04") is not None else None)
+
+
+def deep_issues(text: str, fs: FactSheet) -> list[dict]:
+    out = []
+    cited = set(ID_RE.findall(text))
+    need, per = deep_basis_ids(fs)
+    for fid in need:
+        if fid not in cited:
+            out.append({"type": "missing_basis", "sentence": "",
+                        "detail": f"밸류에이션 판단 근거 {fid}({fs.get(fid).label})를 인용하지 않음"})
+    if per:
+        for sent in sentences(text):
+            if per in ID_RE.findall(sent) and PER_JUDGE_RE.search(sent) and not PER_CAVEAT_RE.search(sent):
+                out.append({"type": "per_primary", "sentence": sent,
+                            "detail": "PER을 주 판단 근거로 씀(보조 지표이며 이익 정점에서 낮아지는 경향을 함께 밝혀야 함)"})
+    return out
+
+
 def check_section(name: str, text: str, fs: FactSheet, cfg: dict) -> SectionCheck:
     res = SectionCheck(name)
     ids = {f.id: f for f in fs.facts}
+    res.issues += style_issues(text)
+    if name.startswith("deep"):
+        res.issues += deep_issues(text, fs)
     for sent in sentences(text):
         cited = ID_RE.findall(sent)
         for fid in cited:
@@ -160,7 +218,8 @@ def check_section(name: str, text: str, fs: FactSheet, cfg: dict) -> SectionChec
                 res.issues.append({"type": "number_mismatch", "sentence": sent,
                                    "detail": f"숫자 {tok}가 {', '.join(cited)}의 값과 맞지 않음"})
     for w in cfg.get("forbidden_words", []):
-        if w in text:
+        # '순매수·순매도'(수급 용어)는 매매 의견이 아니다
+        if re.search(("(?<!순)" if w in ("매수", "매도") else "") + re.escape(w), text):
             res.issues.append({"type": "forbidden_word", "sentence": w, "detail": f"금지어 '{w}'"})
     limit = cfg.get("length_limits", {}).get(name.split(":")[0])
     body = ID_RE.sub("", text)
@@ -181,12 +240,14 @@ def summarize(checks: list[SectionCheck]) -> dict:
         "unknown_ids": sum(1 for c in checks for i in c.issues if i["type"] == "unknown_id"),
         "forbidden": sum(1 for c in checks for i in c.issues if i["type"] == "forbidden_word"),
         "timing": sum(1 for c in checks for i in c.issues if i["type"] == "timing"),
+        "style": sum(1 for c in checks for i in c.issues if i["type"] == "style"),
         "sections": {c.section: {"ok": c.ok, "issues": c.issues, "numbers": f"{c.numbers_ok}/{c.numbers_checked}"} for c in checks},
     }
 
 
 # ───────────── 결정적 대체 문장: 재작성 후에도 남은 문장 단위 문제 ─────────────
-SENTENCE_ISSUES = {"unknown_id", "number_mismatch", "unsupported_number", "threshold_without_id", "timing"}
+SENTENCE_ISSUES = {"unknown_id", "number_mismatch", "unsupported_number", "threshold_without_id", "timing",
+                   "style", "per_primary"}
 
 
 def _fmt_fact(f) -> str:
@@ -228,3 +289,15 @@ def apply_fallbacks(text: str, issues: list[dict], fs: FactSheet) -> tuple[str, 
         replaced.append({"type": i["type"], "detail": i["detail"], "replacement": rep or "(삭제)"})
     text = re.sub(r"[ \t]{2,}", " ", text)
     return text, replaced
+
+
+def basis_paragraph(fs: FactSheet) -> str:
+    """재작성 후에도 밸류에이션 근거(D03·D07)를 인용하지 않았을 때 코드가 덧붙이는 문단(RV-11)."""
+    parts = []
+    pb, op = fs.get("D03"), fs.get("D07")
+    if pb is not None and pb.kind != "missing":
+        pos = pb.context.get("band_pos")
+        parts.append(f"{pb.label}는 {_fmt_fact(pb)}로 분기말 PBR 분포에서 {pos or '위치 산출 불가'}다[{pb.id}].")
+    if op is not None and op.kind != "missing":
+        parts.append(f"{op.label}은 {op.as_of} {_fmt_fact(op)}로 최근 2개 분기 흐름은 {op.context.get('trend_2q', '산출 불가')}이다[{op.id}].")
+    return ("[관찰] " + " ".join(parts)) if parts else ""

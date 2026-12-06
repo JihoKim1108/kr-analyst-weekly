@@ -13,6 +13,7 @@ from pathlib import Path
 
 import yaml
 
+from . import calendar as kcal
 from . import compute, render
 from .factsheet import FactSheet
 from .sources import Http, customs, dart, ecos, krx
@@ -67,13 +68,21 @@ def fetch_public(inp: compute.Inputs, log=print) -> None:
         inp.customs[h] = r = customs.fetch(env("DATA_GO_KR_KEY", ""), h, start, dd)
         if not r.ok:
             log(f"  관세청 {h}: {r.error}")
+    fl = series_cfg.get("flows")
+    if fl:
+        for it in fl["investors"]:
+            inp.flows[it["fact"]] = r = ecos.fetch(env("ECOS_API_KEY", ""), fl["stat"], fl["cycle"], [it["code"], fl["value_code"]],
+                                                   date(dd.year - 2, 1, 1), dd)
+            if not r.ok:
+                log(f"  ECOS 수급 {it['fact']}: {r.error}")
 
 
 def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path = REPORTS, log=print) -> compute.Inputs:
     env = os.environ.get
     week = week_of(dd)
     prev_fs, prev_th = previous(week, reports_dir)
-    inp = compute.Inputs(series_cfg, sectors_cfg, dd, week, prev=prev_fs, prev_thesis=prev_th)
+    inp = compute.Inputs(series_cfg, sectors_cfg, dd, week, prev=prev_fs, prev_thesis=prev_th,
+                         calendar=kcal.load()["events"])
     fetch_public(inp, log)
     weeks = [dd - timedelta(weeks=i) for i in range(report_cfg["history_weeks"] + 1)]
     ytd = [date(dd.year - 1, 12, 31)]
@@ -148,6 +157,10 @@ def run(args) -> int:
     (out / "verify.json").write_text(json.dumps(vs, ensure_ascii=False, indent=1), encoding="utf-8")
     meta = {"week": week, "data_date": dd.isoformat(), "generated": now.strftime("%Y-%m-%d %H:%M KST"),
             "writer": wm, "critic": cm, "mock_data": bool(args.fake_api), "mock_llm": wm == "mock-llm"}
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    for w in fs.extras.get("calendar", {}).get("warnings", []):
+        print(f"  ⚠ {w}")
+    meta["warnings"] = fs.extras.get("calendar", {}).get("warnings", [])
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     print("[5/5] render")
     site = Path(args.site) if args.site else SITE
@@ -294,6 +307,8 @@ def main(argv=None) -> int:
     d = sub.add_parser("doctor")
     d.add_argument("--out")
     sub.add_parser("sectors")
+    c = sub.add_parser("check-site", help="생성된 사이트의 필수 섹션·순서·각주·미검증 표시 검사")
+    c.add_argument("--site")
     r = sub.add_parser("render", help="reports/에서 사이트만 다시 생성")
     r.add_argument("--site")
     r.add_argument("--explorer", action="store_true", help="ECOS·관세청을 다시 받아 지표 탐색기도 생성(LLM·KRX 호출 없음)")
@@ -307,6 +322,14 @@ def main(argv=None) -> int:
         return doctor(a)
     if a.cmd == "sectors":
         return sectors(a)
+    if a.cmd == "check-site":
+        site = Path(a.site) if a.site else SITE
+        bad = 0
+        for p in [site / "index.html", *sorted((site / "w").glob("*.html"))]:
+            probs = render.check_page(p.read_text(encoding="utf-8"))
+            bad += bool(probs)
+            print(f"{'FAIL' if probs else 'OK  '} {p.relative_to(site)} {'; '.join(probs)}")
+        return 1 if bad else 0
     series_cfg, sectors_cfg, report_cfg = load_cfg()
     explorer = None
     if a.explorer:  # 최신 보고서의 데이터 기준일로 탐색기만 다시 만든다

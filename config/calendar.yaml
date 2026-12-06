@@ -1,0 +1,375 @@
+# 공식 발표 일정 (개정 v2, RV-06·B3). 공식 기관 페이지에서 2026-12-06에 확인한 날짜만 둔다.
+# - 국내: 한국은행 금융통화위원회 회의 일정, 국가데이터처(옛 통계청) 보도계획. 시각은 원천의 한국 시각(KST).
+#   2027년 국내 일정은 2026-12-06 현재 두 기관 모두 공개하지 않았다(한국은행 2027년 일정표는 빈 표, 국가데이터처 보도계획은 2026년만).
+#   그래서 국내 일정은 2026-12-31까지만 있고, 실행할 때마다 '일정 파일 만료 임박' 경고가 뜬다(docs/RUNBOOK.md 갱신 절차).
+# - 미국: 국내 시장에 영향이 큰 FOMC·CPI·고용보고서만. us-market-council/config/calendar.yaml과 같은 공식 출처(연준·BLS)이며,
+#   시각은 원천의 미국 동부시각(ET)으로 적고 한국 시각은 코드가 서머타임을 반영해 변환한다.
+# - 산업통상부 수출입동향·관세청 확정치 발표 일정은 공식 일정표를 찾지 못해 넣지 않았다(DECISIONS K-005).
+# - 시장 예상치(컨센서스)는 무료 공식 출처가 없어 넣지 않는다.
+checked_on: '2026-12-06'
+events:
+- id: bok-2026-10-22
+  date_kst: '2026-10-22'
+  time_kst: null
+  event_ko: 한국은행 금융통화위원회 통화정책방향 결정
+  category: 통화정책
+  scope: 국내
+  related_anchor_ids:
+  - M01
+  source_url: https://www.bok.or.kr/portal/singl/crncyPolicyDrcMtg/listYear.do?mtgSe=A&menuNo=200755
+  note_ko: 이미 열린 회의(발표일 판정용)
+- id: bok-2026-11-26
+  date_kst: '2026-11-26'
+  time_kst: null
+  event_ko: 한국은행 금융통화위원회 통화정책방향 결정
+  category: 통화정책
+  scope: 국내
+  related_anchor_ids:
+  - M01
+  source_url: https://www.bok.or.kr/portal/singl/crncyPolicyDrcMtg/listYear.do?mtgSe=A&menuNo=200755
+  note_ko: 이미 열린 회의(기준금리 3.00% → 3.25%). 2026년 마지막 회의
+- id: cpi-kr-2026-12-02
+  date_kst: '2026-12-02'
+  time_kst: 08:00
+  event_ko: 소비자물가동향 2026년 11월분
+  category: 물가
+  scope: 국내
+  related_anchor_ids:
+  - M08
+  - M09
+  period: 2026-11
+  source_url: https://mods.go.kr/newsPln.es?mid=a10305000000
+  note_ko: 이미 발표된 회차(발표일 판정용)
+- id: emp-kr-2026-12-16
+  date_kst: '2026-12-16'
+  time_kst: 08:00
+  event_ko: 고용동향 2026년 11월분
+  category: 고용
+  scope: 국내
+  related_anchor_ids: []
+  period: 2026-11
+  source_url: https://mods.go.kr/newsPln.es?mid=a10305000000
+- id: cpi-base-2026-12-18
+  date_kst: '2026-12-18'
+  time_kst: '12:00'
+  event_ko: 소비자물가지수 기준년 개편 결과(2025년 기준)
+  category: 물가
+  scope: 국내
+  related_anchor_ids:
+  - M08
+  - M09
+  source_url: https://mods.go.kr/newsPln.es?mid=a10305000000
+  note_ko: 지수 기준년이 바뀌어 과거 지수가 다시 계산될 수 있음
+- id: ip-kr-2026-12-30
+  date_kst: '2026-12-30'
+  time_kst: 08:00
+  event_ko: 산업활동동향 2026년 11월분
+  category: 경기
+  scope: 국내
+  related_anchor_ids:
+  - M10
+  - M11
+  period: 2026-11
+  source_url: https://mods.go.kr/newsPln.es?mid=a10305000000
+- id: cpi-kr-2026-12-31
+  date_kst: '2026-12-31'
+  time_kst: 08:00
+  event_ko: 소비자물가동향 2026년 12월분 및 연간
+  category: 물가
+  scope: 국내
+  related_anchor_ids:
+  - M08
+  - M09
+  period: 2026-12
+  source_url: https://mods.go.kr/newsPln.es?mid=a10305000000
+- id: us-emp-2026-12-04
+  date_et: '2026-12-04'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2026년 11월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+  note_ko: 이미 발표된 회차(발표일 판정용)
+- id: us-fomc-2026-12-09
+  date_et: '2026-12-09'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(12/08~09일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: 2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 경제전망(SEP) 포함
+- id: us-cpi-2026-12-10
+  date_et: '2026-12-10'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2026년 11월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-emp-2027-01-08
+  date_et: '2027-01-08'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2026년 12월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-01-13
+  date_et: '2027-01-13'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2026년 12월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-fomc-2027-01-27
+  date_et: '2027-01-27'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(01/26~27일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: '2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 연준: 직전 회의에서 확정될 때까지 잠정'
+- id: us-emp-2027-02-05
+  date_et: '2027-02-05'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 1월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-02-11
+  date_et: '2027-02-11'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 1월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-emp-2027-03-05
+  date_et: '2027-03-05'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 2월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-03-10
+  date_et: '2027-03-10'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 2월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-fomc-2027-03-17
+  date_et: '2027-03-17'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(03/16~17일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: '2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 연준: 직전 회의에서 확정될 때까지 잠정'
+- id: us-emp-2027-04-02
+  date_et: '2027-04-02'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 3월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-04-13
+  date_et: '2027-04-13'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 3월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-fomc-2027-04-28
+  date_et: '2027-04-28'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(04/27~28일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: '2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 연준: 직전 회의에서 확정될 때까지 잠정'
+- id: us-emp-2027-05-07
+  date_et: '2027-05-07'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 4월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-05-12
+  date_et: '2027-05-12'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 4월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-emp-2027-06-04
+  date_et: '2027-06-04'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 5월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-fomc-2027-06-09
+  date_et: '2027-06-09'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(06/08~09일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: '2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 연준: 직전 회의에서 확정될 때까지 잠정'
+- id: us-cpi-2027-06-10
+  date_et: '2027-06-10'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 5월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-emp-2027-07-02
+  date_et: '2027-07-02'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 6월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-07-14
+  date_et: '2027-07-14'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 6월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-fomc-2027-07-28
+  date_et: '2027-07-28'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(07/27~28일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: '2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 연준: 직전 회의에서 확정될 때까지 잠정'
+- id: us-emp-2027-08-06
+  date_et: '2027-08-06'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 7월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-08-11
+  date_et: '2027-08-11'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 7월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-emp-2027-09-03
+  date_et: '2027-09-03'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 8월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-09-14
+  date_et: '2027-09-14'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 8월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-fomc-2027-09-15
+  date_et: '2027-09-15'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(09/14~15일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: '2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 연준: 직전 회의에서 확정될 때까지 잠정'
+- id: us-emp-2027-10-08
+  date_et: '2027-10-08'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 9월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-10-14
+  date_et: '2027-10-14'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 9월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-fomc-2027-10-27
+  date_et: '2027-10-27'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(10/26~27일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: '2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 연준 일정표 표기: Monetary Policy Strategy
+    Meeting · 연준: 직전 회의에서 확정될 때까지 잠정'
+- id: us-emp-2027-11-05
+  date_et: '2027-11-05'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 10월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-11-10
+  date_et: '2027-11-10'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 10월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm
+- id: us-fomc-2027-11-17
+  date_et: '2027-11-17'
+  time_et: null
+  event_ko: FOMC 통화정책 결정(11/16~17일 회의)
+  category: 통화정책
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+  note_ko: '2일 회의 둘째 날(결정·성명일). 발표 시각은 일정표에 없음 · 연준: 직전 회의에서 확정될 때까지 잠정'
+- id: us-emp-2027-12-03
+  date_et: '2027-12-03'
+  time_et: 08:30
+  event_ko: 미국 고용보고서 2027년 11월분
+  category: 고용
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/empsit.htm
+- id: us-cpi-2027-12-10
+  date_et: '2027-12-10'
+  time_et: 08:30
+  event_ko: 미국 소비자물가(CPI) 2027년 11월분
+  category: 물가
+  scope: 미국
+  related_anchor_ids: []
+  source_url: https://www.bls.gov/schedule/news_release/cpi.htm

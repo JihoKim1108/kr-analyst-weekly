@@ -98,3 +98,19 @@ series:
      verified: true, how: "512Y013 기업경기조사(실적) C0000 제조업 / AA 업황실적BSI, 2026-11까지 갱신 확인"}
   - {id: hp, name: "주택매매가격 상승률(KB)", cat: 심리·자산, unit: "%", digits: 1, source: ecos, stat: 901Y062, cycle: M, items: ["P63A"], transform: yoy,
      verified: true, how: "901Y062 주택매매가격지수(KB) P63A 총지수의 전년동월비 가공"}
+
+# ── 투자자별 수급 (개정 v2, RV-10) ─────────────────────────
+# ECOS 901Y055 "1.5.1.3. 투자자별 주식거래"(작성기관 한국거래소, ECOS 재수록), 월간, 거래대금(VA, 백만원).
+# 2026-12-06 실제 키로 StatisticItemList·StatisticSearch를 호출해 항목코드와 값(최신 2026-10)을 확인했다.
+# KRX OPEN API 공식 서비스 목록(openapi.krx.co.kr OPPINFO004)에는 투자자별 매매 API가 없다 → 주간·업종·종목 수급은 넣지 않는다(DECISIONS K-004).
+# 게시는 조원 단위 가공값(월 순매수, 3·12개월 누적)만. 원 단위 원천값과 매수·매도 총액은 게시하지 않는다.
+flows:
+  stat: 901Y055
+  cycle: M
+  value_code: VA
+  scale: 0.000001   # 백만원 → 조원
+  investors:
+    - {fact: F01, code: S22CC, name: 외국인}
+    - {fact: F02, code: S22CA, name: 기관투자자}
+    - {fact: F03, code: S22CB, name: 개인}
+    - {fact: F04, code: S22CF, name: 기타법인}

@@ -1,0 +1,113 @@
+/* research-ui v1 — tokens.css
+   Source of truth: JihoKim1108.github.io/assets/research-ui/v1/ (copied verbatim into each project).
+   Theme: dark by default (<html data-theme="dark">). data-theme="light" forces light;
+   data-theme="system" follows prefers-color-scheme. Price colours follow the Korean convention
+   (up = red, down = blue) and are always paired with ▲▼ and a sign. */
+
+@font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap;
+  src: local("Pretendard Regular"), url("fonts/Pretendard-Regular.subset.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 600; font-display: swap;
+  src: local("Pretendard SemiBold"), url("fonts/Pretendard-SemiBold.subset.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap;
+  src: local("Pretendard Bold"), url("fonts/Pretendard-Bold.subset.woff2") format("woff2"); }
+
+:root {
+  /* type */
+  --ru-font: "Pretendard", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --ru-fs-12: 12px; --ru-fs-14: 14px; --ru-fs-16: 16px; --ru-fs-18: 18px;
+  --ru-fs-22: 22px; --ru-fs-28: 28px; --ru-fs-36: 36px;
+  --ru-lh: 1.7; --ru-lh-tight: 1.3;
+  --ru-prose: 720px; --ru-wide: 1120px;
+  /* space & shape */
+  --ru-s1: 4px; --ru-s2: 8px; --ru-s3: 12px; --ru-s4: 16px; --ru-s5: 24px; --ru-s6: 32px; --ru-s7: 48px;
+  --ru-radius: 8px; --ru-radius-sm: 4px;
+  --ru-header-h: 52px;
+
+  /* dark (default) */
+  color-scheme: dark;
+  --ru-bg: #0f1419;
+  --ru-surface: #161d24;
+  --ru-surface-2: #1d262f;
+  --ru-border: #2c3742;
+  --ru-text: #e7ebef;
+  --ru-text-2: #a7b1bc;
+  --ru-accent: #9db7ec;
+  --ru-accent-ink: #0f1419;
+  --ru-focus: #c4d6ff;
+  --ru-up: #ff8a8a;
+  --ru-down: #7ab8ff;
+  --ru-stance-up: #4fd1c5;
+  --ru-stance-up-bg: #12312f;
+  --ru-stance-neutral: #b3bcc6;
+  --ru-stance-neutral-bg: #252d35;
+  --ru-stance-down: #f6ad55;
+  --ru-stance-down-bg: #3a2a14;
+  --ru-warn: #f6c96b;
+  --ru-warn-bg: #2b2311;
+  --ru-warn-border: #a67c1f;
+  --ru-ok: #8fd19e;
+  --ru-chart-1: #9db7ec;
+  --ru-chart-2: #e3b65e;
+  --ru-chart-base: #6b7783;
+  --ru-grid: #26313b;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ru-bg: #f8f9fa;
+  --ru-surface: #ffffff;
+  --ru-surface-2: #f1f3f5;
+  --ru-border: #dde2e7;
+  --ru-text: #15191e;
+  --ru-text-2: #535d68;
+  --ru-accent: #1f3a68;
+  --ru-accent-ink: #ffffff;
+  --ru-focus: #1f3a68;
+  --ru-up: #c62828;
+  --ru-down: #1d4ed8;
+  --ru-stance-up: #0b6b66;
+  --ru-stance-up-bg: #e3f4f2;
+  --ru-stance-neutral: #4f5964;
+  --ru-stance-neutral-bg: #eceff2;
+  --ru-stance-down: #9a4a06;
+  --ru-stance-down-bg: #fbeedd;
+  --ru-warn: #6f4a00;
+  --ru-warn-bg: #fff6dc;
+  --ru-warn-border: #c99a2e;
+  --ru-ok: #1e6b34;
+  --ru-chart-1: #1f3a68;
+  --ru-chart-2: #a0620a;
+  --ru-chart-base: #8a949e;
+  --ru-grid: #e6e9ed;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    color-scheme: light;
+    --ru-bg: #f8f9fa;
+    --ru-surface: #ffffff;
+    --ru-surface-2: #f1f3f5;
+    --ru-border: #dde2e7;
+    --ru-text: #15191e;
+    --ru-text-2: #535d68;
+    --ru-accent: #1f3a68;
+    --ru-accent-ink: #ffffff;
+    --ru-focus: #1f3a68;
+    --ru-up: #c62828;
+    --ru-down: #1d4ed8;
+    --ru-stance-up: #0b6b66;
+    --ru-stance-up-bg: #e3f4f2;
+    --ru-stance-neutral: #4f5964;
+    --ru-stance-neutral-bg: #eceff2;
+    --ru-stance-down: #9a4a06;
+    --ru-stance-down-bg: #fbeedd;
+    --ru-warn: #6f4a00;
+    --ru-warn-bg: #fff6dc;
+    --ru-warn-border: #c99a2e;
+    --ru-ok: #1e6b34;
+    --ru-chart-1: #1f3a68;
+    --ru-chart-2: #a0620a;
+    --ru-chart-base: #8a949e;
+    --ru-grid: #e6e9ed;
+  }
+}

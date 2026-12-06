@@ -1,0 +1,180 @@
+"""정적 인라인 SVG 차트(research-ui v1 차트 규칙, RV-11·B5).
+
+패널마다 계열 최대 2개 + 회색 기준선 1개, 범례 대신 끝점 직접 라벨, 가로 격자 3~4개,
+제목 = 메시지 문장, 부제 = 단위·기간, 아래에 자료·기준일 줄, <title>/<desc>와 화면낭독기용 숨김 표.
+색은 CSS 클래스로만 지정해 테마를 따른다. 그리는 값은 모두 코드가 계산한 가공값이다(KRX 원천값 없음)."""
+from __future__ import annotations
+
+import html
+import math
+from datetime import date
+
+W = 640
+PAD_L, PAD_R, PAD_T, PAD_B = 48, 120, 12, 22
+PANEL_H = 170
+
+
+def fmt_value(v: float, unit: str, d: int) -> str:
+    s = f"{abs(v):,.{d}f}"
+    sign = "−" if v < 0 and round(abs(v), d) != 0 else ""
+    return f"{sign}{s}{unit}"
+
+
+def to_date(label: str) -> date:
+    """'2026Q3' → 분기 말월 1일, '2026-10' → 그 달 1일, 'YYYY-MM-DD' → 그 날."""
+    if "Q" in label:
+        y, q = label.split("Q")
+        return date(int(y), int(q) * 3, 1)
+    if len(label) == 7:
+        return date(int(label[:4]), int(label[5:7]), 1)
+    return date.fromisoformat(label[:10])
+
+
+def nice_ticks(lo: float, hi: float, n: int = 4) -> list[float]:
+    if hi == lo:
+        hi, lo = hi + 1, lo - 1
+    raw = (hi - lo) / (n - 1)
+    mag = 10 ** math.floor(math.log10(raw))
+    step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+    t, ticks = math.floor(lo / step) * step, []
+    while t <= hi + step * 0.5 and len(ticks) < 6:
+        ticks.append(round(t, 10))
+        t += step
+    while len(ticks) > 4:
+        ticks = ticks[::2] if len(ticks) > 5 else ticks[1:]
+    return ticks
+
+
+def _tick(v: float) -> str:
+    s = f"{v:.2f}".rstrip("0").rstrip(".") if abs(v) < 100 else f"{v:,.0f}"
+    return s.replace("-", "−")
+
+
+def _panel(p: dict, top: float, x_of, out: list[str]) -> None:
+    series, base, bandv = p["series"], p.get("baseline"), p.get("band")
+    vals = [v for s in series + ([base] if base else []) for _, v in s["points"]] + (list(bandv) if bandv else [])
+    lo, hi = min(vals), max(vals)
+    ticks = nice_ticks(lo, hi)
+    lo, hi = min(lo, ticks[0]), max(hi, ticks[-1])
+
+    def y(v: float) -> float:
+        return top + PAD_T + (PANEL_H - PAD_T - PAD_B) * (1 - (v - lo) / ((hi - lo) or 1))
+
+    if bandv:
+        out.append(f'<rect class="band" x="{PAD_L}" y="{y(bandv[1]):.1f}" width="{W - PAD_L - PAD_R}" '
+                   f'height="{max(y(bandv[0]) - y(bandv[1]), 0):.1f}"/>')
+    out.append('<g class="grid">' + "".join(f'<line x1="{PAD_L}" x2="{W - PAD_R}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>' for t in ticks) + "</g>")
+    out.append('<g class="axis">' + "".join(f'<text x="{PAD_L - 6}" y="{y(t) + 4:.1f}" text-anchor="end">{_tick(t)}</text>' for t in ticks) + "</g>")
+    labels = []
+    for s, cls, dot, lab in ([(base, "base", "dotb", "labb")] if base else []) + \
+            [(s, f"s{i + 1}", f"dot{i + 1}", f"lab{i + 1}") for i, s in enumerate(series)]:
+        pts = s["points"]
+        if not pts:
+            continue
+        path = " ".join(f"{'M' if k == 0 else 'L'}{x_of(to_date(d)):.1f},{y(v):.1f}" for k, (d, v) in enumerate(pts))
+        out.append(f'<path class="{cls}" d="{path}"/>')
+        lx, ly = x_of(to_date(pts[-1][0])), y(pts[-1][1])
+        out.append(f'<circle class="{dot}" cx="{lx:.1f}" cy="{ly:.1f}" r="3"/>')
+        labels.append([ly, lab, f"{s['short']} {fmt_value(pts[-1][1], s['unit'], s['decimals'])}"])
+    labels.sort()
+    for i in range(1, len(labels)):
+        if labels[i][0] - labels[i - 1][0] < 20:
+            labels[i][0] = labels[i - 1][0] + 20
+    for ly, lab, text in labels:
+        out.append(f'<text class="lab {lab}" x="{W - PAD_R + 6}" y="{ly + 4:.1f}">{html.escape(text)}</text>')
+
+
+def _x_axis(d0: date, d1: date, x_of, y_lab: float) -> str:
+    years = (d1 - d0).days / 365.25
+    step = 1 if years <= 4 else (2 if years <= 8 else 3)
+    out, m = ['<g class="axis">'], date(d0.year, 1, 1)
+    if years <= 2:  # 2년 이하: 분기 첫 달
+        m = date(d0.year, d0.month, 1)
+        while m <= d1:
+            if m >= d0 and m.month in (1, 4, 7, 10):
+                out.append(f'<text x="{x_of(m):.1f}" y="{y_lab}" text-anchor="middle">{m.year % 100:02d}.{m.month:02d}</text>')
+            m = date(m.year + (m.month == 12), m.month % 12 + 1, 1)
+    else:
+        for yr in range(d0.year + 1, d1.year + 1):
+            if (yr - d0.year - 1) % step == 0:
+                m = date(yr, 1, 1)
+                out.append(f'<text x="{x_of(m):.1f}" y="{y_lab}" text-anchor="middle">{yr}</text>')
+    out.append("</g>")
+    return "".join(out)
+
+
+def _wrap(chart_id: str, title: str, sub: str, src: str, h: int, body: str, desc: str, rows: list[str]) -> str:
+    t_id, d_id = f"{chart_id}-t", f"{chart_id}-d"
+    return (f'<figure class="ru-chart" id="{chart_id}">'
+            f'<p class="ru-chart-title">{html.escape(title)}</p><p class="ru-chart-sub">{html.escape(sub)}</p>'
+            f'<svg viewBox="0 0 {W} {h}" role="img" aria-labelledby="{t_id} {d_id}">'
+            f'<title id="{t_id}">{html.escape(title)}</title><desc id="{d_id}">{html.escape(desc)}</desc>{body}</svg>'
+            f'<div class="ru-sr"><table><caption>{html.escape(title)} 데이터</caption>'
+            f'<thead><tr><th>지표</th><th>시점</th><th>값</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+            f'<p class="ru-chart-src">{html.escape(src)}</p></figure>')
+
+
+def line_chart(chart_id: str, title: str, sub: str, src: str, panels: list[dict]) -> str:
+    """panels: [{"series": [...], "baseline": {...}|None, "band": (lo, hi)|None}].
+    series: {label, short, unit, decimals, points: [(시점 라벨, 값)]}."""
+    allp = [to_date(d) for p in panels for s in p["series"] + ([p["baseline"]] if p.get("baseline") else []) for d, _ in s["points"]]
+    if not allp:
+        return ""
+    d0, d1 = min(allp), max(allp)
+    span = max((d1 - d0).days, 1)
+
+    def x_of(d: date) -> float:
+        return PAD_L + (W - PAD_L - PAD_R) * ((d - d0).days / span)
+
+    body: list[str] = []
+    for i, p in enumerate(panels):
+        _panel(p, i * PANEL_H, x_of, body)
+    h = PANEL_H * len(panels) + 18
+    body.append(_x_axis(d0, d1, x_of, PANEL_H * len(panels) + 6))
+    every = [s for p in panels for s in ([p["baseline"]] if p.get("baseline") else []) + p["series"]]
+    desc = "; ".join(f"{s['label']} 마지막 값 {fmt_value(s['points'][-1][1], s['unit'], s['decimals'])}({s['points'][-1][0]})"
+                     for s in every if s["points"])
+    rows = [f"<tr><td>{html.escape(s['label'])}</td><td>{d}</td><td>{fmt_value(v, s['unit'], s['decimals'])}</td></tr>"
+            for s in every for d, v in s["points"]]
+    return _wrap(chart_id, title, sub, src, h, "".join(body), desc, rows)
+
+
+def bar_chart(chart_id: str, title: str, sub: str, src: str, label: str, unit: str, decimals: int,
+              points: list[tuple[str, float]]) -> str:
+    """월별 막대(양수 = 빨강 bar-up, 음수 = 파랑 bar-down, 한국식). 끝 막대에 값 라벨."""
+    if not points:
+        return ""
+    vals = [v for _, v in points] + [0.0]
+    ticks = nice_ticks(min(vals), max(vals))
+    lo, hi = min(min(vals), ticks[0]), max(max(vals), ticks[-1])
+
+    def y(v: float) -> float:
+        return PAD_T + (PANEL_H - PAD_T - PAD_B) * (1 - (v - lo) / ((hi - lo) or 1))
+
+    n, plot_w = len(points), W - PAD_L - PAD_R
+    bw = plot_w / n
+    body = ['<g class="grid">' + "".join(f'<line x1="{PAD_L}" x2="{W - PAD_R}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>' for t in ticks) + "</g>",
+            '<g class="axis">' + "".join(f'<text x="{PAD_L - 6}" y="{y(t) + 4:.1f}" text-anchor="end">{_tick(t)}</text>' for t in ticks) + "</g>"]
+    for i, (d, v) in enumerate(points):
+        x = PAD_L + i * bw + bw * 0.18
+        top, bot = y(max(v, 0)), y(min(v, 0))
+        body.append(f'<rect class="{"bar-up" if v >= 0 else "bar-down"}" x="{x:.1f}" y="{top:.1f}" width="{bw * 0.64:.1f}" height="{max(bot - top, 1):.1f}"/>')
+    body.append(f'<line class="base" x1="{PAD_L}" x2="{W - PAD_R}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>')
+    last_d, last_v = points[-1]
+    body.append(f'<text class="lab lab1" x="{W - PAD_R + 6}" y="{y(last_v) + 4:.1f}">{html.escape(last_d[2:].replace("-", "."))} {fmt_value(last_v, unit, decimals)}</text>')
+    body.append('<g class="axis">' + "".join(
+        f'<text x="{PAD_L + i * bw + bw / 2:.1f}" y="{PANEL_H + 6}" text-anchor="middle">{d[2:].replace("-", ".")}</text>'
+        for i, (d, _) in enumerate(points) if i % 3 == (n - 1) % 3) + "</g>")
+    desc = f"{label} 마지막 값 {fmt_value(last_v, unit, decimals)}({last_d})"
+    rows = [f"<tr><td>{html.escape(label)}</td><td>{d}</td><td>{fmt_value(v, unit, decimals)}</td></tr>" for d, v in points]
+    return _wrap(chart_id, title, sub, src, PANEL_H + 18, "".join(body), desc, rows)
+
+
+def ser(label: str, short: str, unit: str, decimals: int, labels: list[str], values: list) -> dict:
+    return {"label": label, "short": short, "unit": unit, "decimals": decimals,
+            "points": [(lab, float(v)) for lab, v in zip(labels, values) if v is not None]}
+
+
+def flat(label: str, short: str, unit: str, decimals: int, labels: list[str], value: float) -> dict:
+    """기준선(중앙값 등): 처음과 끝 두 점."""
+    return ser(label, short, unit, decimals, [labels[0], labels[-1]], [value, value]) if labels else ser(label, short, unit, decimals, [], [])

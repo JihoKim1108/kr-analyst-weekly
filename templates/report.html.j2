@@ -1,154 +1,151 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ summ.title }} · 주간 전략 {{ fs.week }}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-{{ css|safe }}
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<title>{{ summ.title }} · 한국 주간 전략 {{ fs.week }} · 주간 시장 리서치</title>
+<meta name="description" content="{{ summ.concl and summ.concl|striptags|replace('[','')|truncate(150) or '한국 증시 주간 전략 보고서' }}">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:site_name" content="주간 시장 리서치">
+<meta property="og:title" content="{{ summ.title }} · 한국 주간 전략 {{ fs.week }}">
+{% if page_url %}<meta property="og:url" content="{{ page_url }}">{% endif %}
+{{ ru_head|safe }}
+<link rel="stylesheet" href="{{ base }}static/site.css">
+</head>
 <body>
-<nav class="xnav" aria-label="리서치 사이트"><a class="xnav-home" href="https://jihokim1108.github.io/">주간 시장 리서치</a><span class="xnav-links"><a data-s="home" href="https://jihokim1108.github.io/">홈</a><a data-s="us" href="https://jihokim1108.github.io/us-market-council/">미국 위원회</a><a data-s="kr" href="https://jihokim1108.github.io/kr-analyst-weekly/" aria-current="true">한국 증시</a></span></nav>
-{% if meta.mock_data or meta.mock_llm %}<div class="sample">{% if meta.mock_data %}모의 데이터 — 파이프라인 점검용 합성 수치이며 실제 지표가 아닙니다.{% endif %}{% if meta.mock_llm %} 본문은 모의 LLM이 기계적으로 생성했습니다.{% endif %}</div>{% endif %}
-
-<header class="band mast"><div class="wrap">
-  <h1>{{ summ.title }}</h1>
-  <div class="meta"><span>주간 전략 · {{ fs.week }}</span><span>데이터 기준 {{ fs.data_date }}</span><span>생성 {{ meta.generated }}</span><span class="badge{% if not vr.ok %} warn{% endif %}">{{ badge }}</span>{% if not latest %}<span><a href="../index.html">최신 보고서 →</a></span>{% endif %}</div>
-  <div class="kpis">
-  {% for k in kpis %}<div class="kpi"><span>{{ k.label }}</span><b class="{{ k.cls }}">{{ k.value }}</b><span>{{ k.sub }} <sup class="f" data-f="{{ k.fid }}">{{ k.fid }}</sup></span></div>
-  {% endfor %}</div>
-  <div class="lead">
-    <div class="sum">
-      {% if warn.summary %}<p class="vwarn">검증 경고: 이 요약의 일부 숫자가 Fact Sheet와 대조되지 않았다.</p>{% endif %}
-      <ul>{% for b in summ.bullets %}<li>{{ b|safe }}</li>{% endfor %}</ul>
-      {% if summ.concl %}<p class="concl">결론: {{ summ.concl|safe }}</p>{% endif %}
-    </div>
-    <div>
-      <div class="legend"><span><i style="background:var(--acc)"></i>{{ cfg_deep_name|default('메모리') }} 수출 전년동월비, %</span><span><i style="background:var(--up);height:3px;vertical-align:3px"></i>심층 섹터 바스켓 상대강도 (코스피 대비, 첫 달=100)</span></div>
-      <div class="fig" id="chart"><svg aria-label="수출 증가율과 섹터 상대강도"></svg></div>
-      <div class="cap">수출은 관세청 확정치(익월 중순 갱신)라 최근 달이 비어 있을 수 있다. 자료: 관세청, 한국거래소(KRX 통계정보) 가공.</div>
-    </div>
+{{ ru_header|safe }}
+<main id="main" class="ru-wrap">
+{% if meta.mock_data or meta.mock_llm %}<div class="ru-limits" role="note"><strong>테스트 데이터</strong> {% if meta.mock_data %}모의 데이터 — 파이프라인 점검용 합성 수치이며 실제 지표가 아닙니다.{% endif %}{% if meta.mock_llm %} 본문은 모의 LLM이 기계적으로 생성했습니다.{% endif %}</div>{% endif %}
+{% if superseded %}<div class="ru-correction" role="note"><strong>정정 전 버전</strong> 이 페이지는 {{ superseded.week }}의 정정 전 원본으로, 기록을 위해 보존합니다. <a href="{{ superseded.current }}">정정된 보고서 보기</a></div>{% endif %}
+<div class="ru-layout">
+<details class="ru-toc" open><summary>목차</summary><ol>
+  <li><a href="#sec-review">지난주 판단 점검</a></li>
+  <li><a href="#sec-macro">매크로</a></li>
+  <li><a href="#sec-flows">투자자별 수급</a></li>
+  <li><a href="#sec-sector">섹터 로테이션</a></li>
+  {% for d in deeps %}<li><a href="#sec-deep">{{ d.title }}</a></li>{% endfor %}
+  <li><a href="#sec-calendar">다음 주 일정</a></li>
+  <li><a href="#sec-risk">다음 주 체크리스트</a></li>
+  {% if explorer %}<li><a href="#sec-explore">지표 탐색기</a></li>{% endif %}
+  <li><a href="#sec-limits">데이터 한계</a></li>
+  <li><a href="#sec-archive">지난 보고서</a></li>
+</ol></details>
+<div class="ru-main">
+<header class="ru-report-head" id="report-head">
+  <p class="ru-eyebrow">한국 · 주간 전략 · {{ fs.week }}</p>
+  <h1 class="ru-title">{{ summ.title }}</h1>
+  {% if concl_html %}<p class="ru-lede">결론: {{ concl_html|safe }}</p>{% endif %}
+  <div class="ru-meta"><span>데이터 기준 {{ fs.data_date }}</span><span>생성 {{ meta.generated }}</span>{% if correction %}<span class="ru-pill" data-state="warn">정정 {{ correction.at }}</span>{% endif %}{% if not latest %}<a href="{{ base }}index.html">최신 보고서</a>{% endif %}</div>
+  <div class="ru-actions">
+    <button type="button" class="ru-btn" data-copy-target="summary-md">요약 복사</button>
+    <button type="button" class="ru-btn" data-share="{{ page_url }}">링크 공유</button>
+    <span class="ru-status" role="status" aria-live="polite"></span>
   </div>
-</div></header>
+</header>
+<script type="text/plain" id="summary-md">{{ summary_text }}</script>
+{% if correction %}<div class="ru-correction" id="correction" role="note"><strong>정정 고지 ({{ correction.at }})</strong> {{ correction.text }}{% if correction.previous %} <a href="{{ base }}w/{{ correction.previous }}.html">정정 전 버전</a>{% endif %}</div>{% endif %}
+{% if kpis %}<div class="ru-kpis" style="--ru-kpi-n: {{ kpis|length }}">{% for k in kpis %}<div class="ru-kpi"><span class="ru-kpi-label">{{ k.label }}</span><span class="ru-kpi-value">{{ k.value }}</span>{% if k.cls %}<span class="ru-chg {{ k.cls }}">{{ k.sub }}</span>{% else %}<span class="ru-muted ru-small">{{ k.sub }}</span>{% endif %}<span class="ru-kpi-src">{{ k.src }}</span></div>{% endfor %}</div>{% endif %}
+{% if key_points %}<section class="ru-keypoints" aria-labelledby="kp-title"><h2 id="kp-title">핵심 요약</h2><ol>{% for p in key_points %}<li>{{ p|safe }}</li>{% endfor %}</ol></section>{% endif %}
 
-<nav class="nav scroll"><a href="#review">지난주 판단 점검</a><a href="#macro">매크로</a>{% if explorer %}<a href="#explore">지표 탐색기</a>{% endif %}<a href="#sector">섹터 로테이션</a>{% for d in deeps %}<a href="#deep-{{ d.key }}">{{ d.title }}</a>{% endfor %}<a href="#risk">다음 주 체크리스트</a><a href="#archive">지난 보고서</a></nav>
-
-<section class="band" id="review"><div class="wrap">
-  <h2>{{ sec.review.title }}</h2>
-  {% if warn.review %}<p class="vwarn">검증 경고 {{ warn.review|length }}건 — 아래 본문 일부가 Fact Sheet와 대조되지 않았다.</p>{% endif %}
-  {% if review %}<div class="scroll"><table class="stack"><thead><tr><th>지난주 판단</th><th>반증 조건</th><th>이번 주 값</th><th>결과</th></tr></thead><tbody>
-  {% for r in review %}<tr><td class="t">{{ r.claim }} ({{ r.fid }})</td><td class="t">{{ r.cond }}</td><td>{{ r.now }}</td><td><span class="tag {{ 'nd' if r.data == '새 데이터 없음' or '점검 불가' in r.res else 'ok' }}">{{ r.res }}{% if r.data %} · {{ r.data }}{% endif %}</span></td></tr>
+<section class="ru-section kr-sec" id="sec-review">
+  <h2 class="ru-h2">지난주 판단 점검</h2>
+  {% if review %}<div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>지난주 판단</th><th>반증 조건</th><th class="num">이번 주 값</th><th>결과</th><th>근거</th></tr></thead><tbody>
+  {% for r in review %}<tr><td>{{ r.claim }}</td><td data-label="반증 조건">{{ r.cond }}</td><td class="num" data-label="이번 주 값">{{ r.now }}</td><td data-label="결과"><span class="ru-tag">{{ r.res }}{% if r.data %} · {{ r.data }}{% endif %}</span></td><td data-label="근거">{{ r.fn|safe }}</td></tr>
   {% endfor %}</tbody></table></div>{% endif %}
-  <div class="sec-body" style="margin-top:14px">{{ sec.review.html|safe }}</div>
-</div></section>
+  <div class="ru-body">{{ review_html|safe }}</div>
+</section>
 
-<section class="band" id="macro"><div class="wrap">
-  <h2>{{ sec.macro.title }}</h2>
-  {% if warn.macro %}<p class="vwarn">검증 경고 {{ warn.macro|length }}건 — 아래 본문 일부가 Fact Sheet와 대조되지 않았다.</p>{% endif %}
-  <div class="sec-body">{{ sec.macro.html|safe }}</div>
-  <div class="scroll"><table class="mt"><thead><tr><th>지표</th><th>최신</th><th>직전</th><th>기준</th><th>근거</th></tr></thead><tbody>
-  {% for m in macro %}<tr{% if m.now == '결측' %} class="missing"{% endif %}><td>{{ m.label }}</td><td>{{ m.now }}</td><td>{{ m.prev }}</td><td>{{ m.basis }}</td><td><sup class="f" data-f="{{ m.fid }}">{{ m.fid }}</sup></td></tr>
+<section class="ru-section kr-sec" id="sec-macro">
+  <h2 class="ru-h2">{{ macro_head }}</h2>
+  <div class="ru-body">{{ macro_html|safe }}</div>
+  <div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>지표</th><th class="num">최신</th><th class="num">직전</th><th>기준</th><th>발표·결정</th><th>근거</th></tr></thead><tbody>
+  {% for m in macro %}<tr{% if m.missing %} class="kr-missing"{% endif %}><td>{{ m.label }}</td><td class="num" data-label="최신">{{ m.now }}</td><td class="num" data-label="직전">{{ m.prev }}</td><td data-label="기준">{{ m.basis }}</td><td data-label="발표·결정">{{ m.rel or '—' }}{% if m.new %} <span class="ru-tag">이번 주</span>{% endif %}</td><td data-label="근거">{{ m.fn|safe }}</td></tr>
   {% endfor %}</tbody></table></div>
-</div></section>
+  <p class="ru-small ru-muted">일별 지표(금리·환율)의 직전 값은 주간 비교 기준(직전 회차, 없으면 직전 금요일)입니다. 월간 지표의 "이번 주" 표시는 발표·결정일이 보고서 주간 안일 때만 붙습니다.</p>
+</section>
+
+<section class="ru-section kr-sec" id="sec-flows">
+  <h2 class="ru-h2">투자자별 수급(월간)</h2>
+  <p class="ru-section-lead">한국거래소가 작성해 한국은행 ECOS에 다시 싣는 월간 투자자별 주식거래에서 순매수 거래대금을 조원 단위로 가공했습니다. 주간·업종별 수급은 공식 API가 없어 싣지 않습니다.</p>
+  {% if flows.has %}
+  <div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>투자자</th><th>기준 월</th><th class="num">순매수</th><th class="num">직전 월</th><th class="num">3개월 누적</th><th class="num">12개월 누적</th><th>근거</th></tr></thead><tbody>
+  {% for r in flows.rows %}{% if not r.missing %}<tr><td>{{ r.name }}</td><td data-label="기준 월">{{ r.as_of }}</td><td class="num" data-label="순매수"><span class="ru-chg {{ r.cls }}">{{ r.now }}</span></td><td class="num" data-label="직전 월">{{ r.prev }}</td><td class="num" data-label="3개월 누적">{{ r.s3 }}</td><td class="num" data-label="12개월 누적">{{ r.s12 }}</td><td data-label="근거"><span class="ru-muted">{{ r.fid }}</span></td></tr>{% endif %}
+  {% endfor %}</tbody></table></div>
+  {% if flows.chart %}<div class="ru-charts kr-charts">{{ flows.chart|safe }}</div>{% endif %}
+  {% else %}<p class="ru-muted">이번 회차는 투자자별 수급 데이터를 받지 못했습니다.</p>{% endif %}
+</section>
+
+<section class="ru-section kr-sec" id="sec-sector">
+  <h2 class="ru-h2">{{ sector_head }}</h2>
+  <div class="ru-body">{{ sector_html|safe }}</div>
+  {% if heat %}<div class="ru-table-wrap"><table class="ru-table kr-heat"><thead><tr><th>업종</th><th class="num">1주</th><th class="num">1개월</th><th class="num">3개월</th><th class="num">연초 이후</th><th class="num">상대강도 z</th><th>근거</th></tr></thead><tbody>
+  {% for r in heat %}<tr{% if loop.first %} class="kr-bench"{% endif %}><td>{{ r.name }}</td>{% for c in r.cells %}<td class="num"><span class="ru-chg {{ c.cls }}">{{ c.v }}</span></td>{% endfor %}<td class="num">{{ r.z }}</td><td>{{ r.fn|safe }}</td></tr>
+  {% endfor %}</tbody></table></div>
+  <p class="ru-small ru-muted">수익률은 KRX 업종지수 주간 종가로 계산했습니다. z는 코스피 대비 4주 상대수익률을 최근 52주 분포로 표준화한 값입니다. 빨강 ▲ 상승, 파랑 ▼ 하락. 지수 레벨 등 원천 데이터는 게시하지 않습니다.</p>
+  {% else %}<p class="ru-muted">KRX 업종 데이터 결측 — 이번 주 섹터 스캔을 생략했습니다.</p>{% endif %}
+</section>
+
+{% for d in deeps %}
+<section class="ru-section kr-sec" id="sec-deep">
+  <h2 class="ru-h2">{{ d.title }}</h2>
+  <p><span class="ru-chip {{ d.stance_cls }}">{{ d.stance }}</span> <span class="ru-muted ru-small">섹터 시각(우호 / 중립 / 비우호)</span></p>
+  {% if d.charts %}<div class="ru-charts kr-charts">{% for c in d.charts %}{{ c|safe }}{% endfor %}</div>{% endif %}
+  <div class="ru-body">{{ d.html|safe }}</div>
+  {% if d.stocks %}<h3>종목별 실적과 밸류에이션</h3>
+  <div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>종목</th><th class="num">PBR</th><th class="num">PER(4개 분기, 보조)</th><th class="num">영업이익률</th><th class="num">영업이익 전년비</th><th>기준 분기</th><th>근거</th></tr></thead><tbody>
+  {% for s in d.stocks %}<tr><td>{{ s.name }}</td><td class="num" data-label="PBR">{{ s.pbr }}</td><td class="num" data-label="PER(보조)">{{ s.per }}</td><td class="num" data-label="영업이익률">{{ s.opm }}</td><td class="num" data-label="영업이익 전년비">{{ s.op_yoy }}</td><td data-label="기준 분기">{{ s.q }}</td><td data-label="근거">{{ s.fn|safe }}</td></tr>
+  {% endfor %}</tbody></table></div>
+  <p class="ru-small ru-muted">시가총액(KRX)과 DART 분기 재무(연결 우선)로 계산합니다. PBR은 최근 분기말 자본총계 기준입니다. PER은 최근 4개 분기 순이익 합 기준이라 이익 정점에서 낮아지는 경향이 있어 보조 지표로만 씁니다. 적자·자본잠식이면 —.</p>{% endif %}
+  {% if d.falsify %}<h3>반증 조건(다음 주부터 코드가 점검)</h3>
+  <div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>조건</th><th class="num">현재</th><th class="num">여유</th></tr></thead><tbody>
+  {% for f in d.falsify %}<tr><td>{{ f.cond }}</td><td class="num" data-label="현재">{{ f.now }}</td><td class="num" data-label="여유">{{ f.margin }}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+</section>
+{% endfor %}
+
+<section class="ru-section kr-sec" id="sec-calendar">
+  <h2 class="ru-h2">다음 주 일정</h2>
+  <p class="ru-section-lead">공식 일정표(한국은행 금융통화위원회, 국가데이터처 보도계획, 미국 연준·BLS)에서 코드가 데이터 기준일 다음 날부터 7일 안의 일정을 고릅니다. 시장 예상치는 싣지 않습니다.</p>
+  {% if cal_rows %}<div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>일시(KST)</th><th>이벤트</th><th>구분</th><th>관련 지표 직전 값</th><th>출처</th></tr></thead><tbody>
+  {% for e in cal_rows %}<tr><td class="kr-when">{{ e.when }}</td><td data-label="이벤트">{{ e.event }}{% if e.note %}<br><span class="ru-small ru-muted">{{ e.note }}</span>{% endif %}</td><td data-label="구분">{{ e.scope }}</td><td data-label="직전 값">{{ e.prior }}</td><td data-label="출처"><a href="{{ e.src }}" rel="noopener">공식 일정</a></td></tr>
+  {% endfor %}</tbody></table></div>
+  {% else %}<p class="ru-muted">다음 7일 안에 일정 파일에 있는 공식 발표가 없습니다.</p>{% endif %}
+</section>
+
+<section class="ru-section kr-sec" id="sec-risk">
+  <h2 class="ru-h2">다음 주 체크리스트</h2>
+  <div class="ru-body">{{ risk_html|safe }}</div>
+</section>
 
 {% if explorer %}
-<section class="band" id="explore"><div class="wrap">
-  <h2>경제지표 탐색기</h2>
-  <p>공식 API(한국은행 ECOS, 관세청)로 받는 한국 경제지표를 2016년 1월부터 볼 수 있다. 지표는 두 개까지 겹쳐 볼 수 있다. 첫 번째(A)는 왼쪽 축, 두 번째(B)는 오른쪽 축이고, 단위가 같으면 축을 함께 쓴다. 차트 위에서 움직이거나 차트를 선택한 뒤 ←/→ 키로 시점별 값을 볼 수 있다. 서술 없이 숫자만 보여준다.</p>
+<section class="ru-section kr-sec" id="sec-explore">
+  <h2 class="ru-h2">경제지표 탐색기</h2>
+  <p class="ru-section-lead">공식 API(한국은행 ECOS, 관세청)로 받는 한국 경제지표를 2016년 1월부터 봅니다. 지표는 두 개까지 겹쳐 볼 수 있습니다. 첫 번째(A)는 왼쪽 축, 두 번째(B)는 오른쪽 축이고 단위가 같으면 축을 함께 씁니다. 차트를 선택한 뒤 ←/→ 키로 시점별 값을 볼 수 있습니다. 서술 없이 숫자만 보여 줍니다.</p>
+  <noscript><p class="ru-muted">지표 탐색기는 자바스크립트가 필요합니다. 위의 매크로 표에 최신 값이 있습니다.</p></noscript>
   <div class="ctl"><span>빠른 비교</span><div class="seg" id="pre"></div></div>
   <div id="cats"></div>
   <div class="ctl"><span>기간</span><div class="seg" id="rng"></div></div>
   <div class="efig" id="efig" tabindex="0" aria-label="선택한 경제지표 시계열 차트. 좌우 화살표로 시점 이동"><svg id="esvg"></svg><div id="etip"></div></div>
   <div class="stats" id="stats"></div>
-  <div class="cap">자료: 한국은행 ECOS, 관세청(공공데이터포털). 통계청 작성 지표는 ECOS 재수록본 기준. 일별 계열(금리·환율)은 월평균(변동성은 월말). 분기 지표(GDP)는 분기 말 월에 표시. 결측 지표는 선택할 수 없다.</div>
-  <h3>전체 지표 한눈에 보기 (최근 5년)</h3>
-  <div class="grid" id="grid"></div>
-</div></section>
+  <p class="ru-small ru-muted">자료: 한국은행 ECOS, 관세청(공공데이터포털). 통계청 작성 지표는 ECOS 재수록본 기준. 일별 계열(금리·환율)은 월평균(변동성은 월말). 분기 지표(GDP)는 분기 말 월에 표시. 결측 지표는 선택할 수 없습니다.</p>
+  <h3>전체 지표 한눈에 보기(최근 5년)</h3>
+  <div class="kgrid" id="grid"></div>
+</section>
 {% endif %}
 
-<section class="band" id="sector"><div class="wrap">
-  <h2>{{ sec.sector.title }}</h2>
-  {% if warn.sector %}<p class="vwarn">검증 경고 {{ warn.sector|length }}건</p>{% endif %}
-  <div class="sec-body">{{ sec.sector.html|safe }}</div>
-  {% if heat %}<div class="scroll"><table class="hm"><thead><tr><th>업종</th><th>1주</th><th>1개월</th><th>3개월</th><th>연초 이후</th><th>상대강도 z</th><th>근거</th></tr></thead><tbody id="hm"></tbody></table></div>
-  <div class="cap">수익률은 KRX 업종지수 주간 종가로 계산했다. z는 코스피 대비 4주 상대수익률을 최근 52주 분포로 표준화한 값이다. 빨강은 상승, 파랑은 하락. 지수 레벨 등 원천 데이터는 게시하지 않는다.</div>
-  {% else %}<p class="missing">KRX 업종 데이터 결측 — 이번 주 섹터 스캔을 생략했다.</p>{% endif %}
-</div></section>
+<section class="ru-section kr-sec" id="sec-limits">
+  <h2 class="ru-h2">데이터 한계</h2>
+  <div class="ru-limits"><strong>이 보고서가 다루지 못하는 것</strong><ul>{% for l in limits %}<li>{{ l|safe }}</li>{% endfor %}</ul></div>
+</section>
 
-{% for d in deeps %}
-<section class="band" id="deep-{{ d.key }}"><div class="wrap">
-  <h2>{{ d.title }}</h2>
-  {% if warn['deep:' ~ d.key] %}<p class="vwarn">검증 경고 {{ warn['deep:' ~ d.key]|length }}건 — 아래 본문 일부가 Fact Sheet와 대조되지 않았다.</p>{% endif %}
-  <p><span class="stance s-{{ d.stance }}">{{ d.stance }}</span>섹터 시각 (우호 / 중립 / 비우호)</p>
-  <div class="sec-body">{{ d.html|safe }}</div>
-  {% if d.stocks %}<h3>종목별 실적과 밸류에이션</h3>
-  <div class="scroll"><table class="stack"><thead><tr><th>종목</th><th>PBR</th><th>PER (4개 분기)</th><th>영업이익률</th><th>영업이익 YoY</th><th>기준 분기</th><th>근거</th></tr></thead><tbody>
-  {% for s in d.stocks %}<tr><td>{{ s.name }}</td><td>{{ '%.1f배'|format(s.pbr) if s.pbr is not none else '—' }}</td><td>{{ '%.1f배'|format(s.per) if s.per is not none else '—' }}</td><td>{{ '%.1f%%'|format(s.opm) if s.opm is not none else '—' }}</td><td>{{ '%+.1f%%'|format(s.op_yoy) if s.op_yoy is not none else '—' }}</td><td>{{ s.q }}</td><td><sup class="f" data-f="{{ s.fid }}">{{ s.fid }}</sup></td></tr>
-  {% endfor %}</tbody></table></div>
-  <div class="cap">시가총액(KRX)과 DART 분기 재무(연결 우선)로 계산. PER은 최근 4개 분기 당기순이익 합, PBR은 최근 분기말 자본총계 기준. 적자·자본잠식이면 —.</div>{% endif %}
-  {% if d.falsify %}<h3>반증 조건 (다음 주부터 기계적으로 점검)</h3>
-  <table class="stack"><thead><tr><th>조건</th><th>현재</th><th>여유</th></tr></thead><tbody>
-  {% for f in d.falsify %}<tr><td class="t">{{ f.cond }}</td><td>{{ f.now }}</td><td>{{ f.margin }}</td></tr>{% endfor %}
-  </tbody></table>{% endif %}
-</div></section>
-{% endfor %}
-
-<section class="band" id="risk"><div class="wrap">
-  <h2>{{ sec.risk.title }}</h2>
-  {% if warn.risk %}<p class="vwarn">검증 경고 {{ warn.risk|length }}건</p>{% endif %}
-  <div class="sec-body risk">{{ sec.risk.html|safe }}</div>
-</div></section>
-
-<section class="band" id="archive"><div class="wrap">
-  <h2>지난 보고서</h2>
-  <ul class="archive">{% for a in archive %}<li><a href="{{ './' if latest else '../' }}w/{{ a.week }}.html">{{ a.week }} · {{ a.title }}</a><span class="tag {{ 'ok' if a.ok else 'nd' }}">{{ '검증 통과' if a.ok else '검증 경고' }}</span></li>{% endfor %}</ul>
-</div></section>
-
-<footer class="band" style="border-top:3px double var(--ink)"><div class="wrap">
-  <p>{{ cfg.attribution }}</p>
-  <p>{{ cfg.disclaimer }}</p>
-  {% if src_missing %}<p>소스 상태: {% for k, v in src_missing.items() %}{{ k }} — {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
-  <p>작성 {{ meta.writer }} · 비평 {{ meta.critic }} · 생성 {{ meta.generated }} · 검증: 숫자 대조 {{ vr.numbers_ok }}/{{ vr.numbers_checked }}, Fact ID 누락 {{ vr.unknown_ids }}, 금지어 {{ vr.forbidden }}{% if vr.critic_applied %}, 비평 반영 {{ vr.critic_applied }}건{% endif %}</p>
-</div></footer>
-<div id="tip" role="tooltip"></div>
-
-<script>{
-const F={{ tips|replace("</", "<\\/")|safe }};
-const $=s=>document.querySelector(s);
-const tip=$("#tip");
-const show=e=>{const d=F[e.target.dataset.f];if(!d)return;tip.innerHTML="";const b=document.createElement("b");b.textContent=e.target.dataset.f+" · "+d[0];tip.append(b,d[1]+" · 기준 "+d[2]+" · "+d[3]);const r=e.target.getBoundingClientRect();tip.style.opacity=1;const x=Math.min(r.left,innerWidth-tip.offsetWidth-8);tip.style.left=Math.max(8,x)+"px";tip.style.top=(r.bottom+8+tip.offsetHeight>innerHeight?r.top-tip.offsetHeight-8:r.bottom+8)+"px"};
-const hide=()=>tip.style.opacity=0;
-document.querySelectorAll("sup.f").forEach(s=>{s.tabIndex=0;s.addEventListener("mouseenter",show);s.addEventListener("focus",show);s.addEventListener("click",show);s.addEventListener("mouseleave",hide);s.addEventListener("blur",hide)});
-const sg=v=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(1);
-const H={{ heat|tojson }};
-const cell=(v,m,pct)=>{if(v===null||v===undefined)return"<td>—</td>";const a=Math.min(Math.abs(v)/m,1)*.42;const c=v>=0?"200,48,44":"31,95,191";return`<td style="background:rgba(${c},${a.toFixed(2)})">${sg(v)}${pct?"%":""}</td>`};
-const mx=k=>Math.max(1,...H.map(r=>Math.abs(r[k]||0)));
-if($("#hm"))$("#hm").innerHTML=H.map((r,k)=>`<tr${k==0?' style="font-weight:700"':""}><td>${r.name}</td>${cell(r["1w"],mx("1w"),1)}${cell(r["1m"],mx("1m"),1)}${cell(r["3m"],mx("3m"),1)}${cell(r.ytd,mx("ytd"),1)}${cell(r.z,2,0)}<td><sup class="f" data-f="${r.fid}" tabindex="0">${r.fid}</sup></td></tr>`).join("");
-document.querySelectorAll("#hm sup.f").forEach(s=>{s.addEventListener("mouseenter",show);s.addEventListener("focus",show);s.addEventListener("mouseleave",hide);s.addEventListener("blur",hide)});
-
-const LC={{ lead_chart|safe }};
-const s=$("#chart svg");
-const ex=(LC.ex||{}),rs=(LC.rs||{});
-const L=[...new Set([...(ex.labels||[]),...(rs.labels||[])])].sort().slice(-13);
-const EX=L.map(l=>{const i=(ex.labels||[]).indexOf(l);return i<0?null:ex.export_yoy[i]});
-const RS=L.map(l=>{const i=(rs.labels||[]).indexOf(l);return i<0?null:rs.values[i]});
-const draw=()=>{const W=s.clientWidth,Hh=s.clientHeight;if(!W||!L.length){s.innerHTML=L.length?"":`<text x="10" y="30" fill="var(--mute)" font-size="13">차트 데이터 결측</text>`;return}
-const sm=W<520,p={l:sm?30:38,r:sm?34:42,t:12,b:26},w=W-p.l-p.r,h=Hh-p.t-p.b,n=L.length,bw=w/n;
-const ev=EX.filter(v=>v!=null),rv=RS.filter(v=>v!=null);
-const elo=Math.min(0,...ev,0)-5,ehi=Math.max(10,...ev)+5,rlo=Math.min(...rv,95)-3,rhi=Math.max(...rv,105)+3;
-const ey=v=>p.t+h*(1-(v-elo)/(ehi-elo)),ry=v=>p.t+h*(1-(v-rlo)/(rhi-rlo));
-const step=x=>{const r=x/5;return r>20?20:r>10?10:5};
-let o="";const es=step(ehi-elo);for(let v=Math.ceil(elo/es)*es;v<=ehi;v+=es){o+=`<line x1="${p.l}" x2="${W-p.r}" y1="${ey(v)}" y2="${ey(v)}" stroke="var(--rule)" ${v==0?'stroke-width="1.5"':""}/><text x="${p.l-6}" y="${ey(v)+4}" font-size="11" text-anchor="end" fill="var(--mute)">${v}</text>`}
-const rsx=step(rhi-rlo);for(let v=Math.ceil(rlo/rsx)*rsx;v<=rhi;v+=rsx){o+=`<text x="${W-p.r+6}" y="${ry(v)+4}" font-size="11" fill="var(--up)">${v}</text>`}
-EX.forEach((v,i)=>{const x=p.l+i*bw+bw*.18;if(v===null){o+=`<rect x="${x}" y="${ey(4)}" width="${bw*.64}" height="${Math.abs(ey(0)-ey(4))}" fill="none" stroke="var(--mute)" stroke-dasharray="3 3"/>`;return}const y=ey(Math.max(v,0)),y0=ey(Math.min(v,0));o+=`<rect x="${x}" y="${y}" width="${bw*.64}" height="${y0-y}" fill="var(--acc)" opacity="${i==ev.length-1?1:.55}"/>`});
-const pts=RS.map((v,i)=>v==null?null:`${p.l+i*bw+bw/2},${ry(v)}`).filter(Boolean);
-if(pts.length)o+=`<polyline fill="none" stroke="var(--up)" stroke-width="2.2" points="${pts.join(" ")}"/>`;
-L.forEach((t,i)=>{if(sm&&i%3)return;o+=`<text x="${p.l+i*bw+bw/2}" y="${Hh-8}" font-size="11" text-anchor="middle" fill="var(--mute)">${t.slice(2).replace("-",".")}</text>`});
-s.innerHTML=o};
-new ResizeObserver(draw).observe(s);
-}</script>
+<section class="ru-section kr-sec" id="sec-archive">
+  <h2 class="ru-h2">지난 보고서</h2>
+  <ul class="kr-archive">{% for a in archive %}<li><a href="{{ base }}w/{{ a.slug }}.html">{{ a.week }} · {{ a.title }}</a>{% if a.corrected %} <span class="ru-tag">정정</span>{% endif %}{% if a.superseded %} <span class="ru-tag">보존본</span>{% endif %}</li>{% endfor %}</ul>
+</section>
+</div></div>
+</main>
+{{ ru_footer|safe }}
 {% if explorer %}
 <script id="macro-data" type="application/json">{{ explorer|replace("</", "<\\/")|safe }}</script>
 <script>{
@@ -212,7 +209,7 @@ const spark=id=>{const v=V[id],s0=Math.max(0,N-60),pts=[];let lo=1/0,hi=-1/0;for
 for(let i=s0;i<N;i++)if(v[i]!=null)pts.push(`${((i-s0)/(N-1-s0)*100).toFixed(1)},${(28-(v[i]-lo)/((hi-lo)||1)*26).toFixed(1)}`);return`<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline fill="none" points="${pts.join(" ")}" style="stroke:var(--acc);stroke-width:1.5" vector-effect="non-scaling-stroke"/></svg>`};
 $("#grid").innerHTML=D.filter(d=>ok(d.id)).map(d=>{const v=V[d.id],L=last(d.id);let pv=null;for(let i=L-1;i>=0;i--)if(v[i]!=null){pv=v[i];break}const ch=pv==null?null:v[L]-pv;
 return`<button class="sp" data-id="${d.id}"><span class="sn">${d.n}</span><span class="sv">${f(v[L],d.d)}${d.u?" "+d.u:""}</span><span class="sc ${ch>0?"up":ch<0?"dn":""}">${fs(ch,d.d,"")}</span>${spark(d.id)}</button>`}).join("");
-$("#grid").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.sel=[b.dataset.id];st.cur=null;up();$("#explore").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})};
+$("#grid").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.sel=[b.dataset.id];st.cur=null;up();$("#sec-explore").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})};
 function up(){document.querySelectorAll("#cats button").forEach(b=>{const k=st.sel.indexOf(b.dataset.id);b.setAttribute("aria-pressed",k>=0);if(!b.disabled)b.innerHTML=(k>=0?`<em style="background:${COL[k]}">${k?"B":"A"}</em>`:"")+M[b.dataset.id].n});
 document.querySelectorAll("#rng button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.r===st.r));stats();draw()}
 new ResizeObserver(draw).observe(svg);up();

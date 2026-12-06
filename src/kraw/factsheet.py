@@ -19,7 +19,7 @@ def rnd(v: Any, d: int) -> Any:
     if isinstance(v, float):
         if math.isnan(v) or math.isinf(v):
             return None
-        return round(v, d)
+        return round(v, d) + 0.0  # −0.0 → 0.0
     return v
 
 

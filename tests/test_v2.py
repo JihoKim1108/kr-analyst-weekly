@@ -1,0 +1,166 @@
+"""개정 v2: 일정(RV-06), 수급(RV-10), PBR 밴드·이익률 사이클(RV-11), 문체(RV-14), 각주(RV-15)."""
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from kraw import calendar as kcal
+from kraw import compute, verify
+from kraw.factsheet import Fact, FactSheet
+from kraw.render import Footnotes, check_page
+from kraw.schemas import SourceResult
+
+CAL = {"events": [
+    {"id": "a", "date_kst": "2026-12-16", "time_kst": "08:00", "event_ko": "고용동향", "scope": "국내", "related_anchor_ids": [],
+     "source_url": "https://mods.go.kr/"},
+    {"id": "b", "date_et": "2026-12-10", "time_et": "08:30", "event_ko": "미국 CPI", "scope": "미국", "related_anchor_ids": [],
+     "source_url": "https://www.bls.gov/"},
+    {"id": "c", "date_et": "2027-04-13", "time_et": "08:30", "event_ko": "미국 CPI 3월", "scope": "미국", "related_anchor_ids": [],
+     "source_url": "https://www.bls.gov/"},
+    {"id": "d", "date_et": "2026-12-09", "time_et": None, "event_ko": "FOMC", "scope": "미국", "related_anchor_ids": [],
+     "source_url": "https://www.federalreserve.gov/"},
+]}
+
+
+def _cal(tmp_path: Path) -> dict:
+    import yaml
+
+    p = tmp_path / "cal.yaml"
+    p.write_text(yaml.safe_dump({"checked_on": "2026-12-06", "events": [dict(e) for e in CAL["events"]]}, allow_unicode=True))
+    return kcal.load(p)
+
+
+def test_calendar_kst_conversion_and_window(tmp_path):
+    cal = _cal(tmp_path)
+    b = next(e for e in cal["events"] if e["id"] == "b")
+    assert (b["date_kst"], b["time_kst"]) == ("2026-12-10", "22:30")          # 12월: EST(UTC−5) → KST +14h
+    c = next(e for e in cal["events"] if e["id"] == "c")
+    assert (c["date_kst"], c["time_kst"]) == ("2027-04-13", "21:30")          # 서머타임(EDT, UTC−4) → +13h
+    d = next(e for e in cal["events"] if e["id"] == "d")
+    assert d["time_kst"] is None and "발표 시각 미기재" in d["when_ko"]
+    ids = [e["id"] for e in kcal.upcoming(date(2026, 12, 4), cal)]
+    assert ids == ["d", "b"]                                                  # (12/4, 12/11], 시간순
+    assert [e["id"] for e in kcal.upcoming(date(2026, 12, 11), cal)] == ["a"]
+
+
+def test_calendar_horizon_warning_per_scope(tmp_path):
+    cal = _cal(tmp_path)
+    w = kcal.horizon_warning(date(2026, 12, 6), cal)
+    assert len(w) == 1 and w[0].startswith("국내") and "2026-12-16" in w[0]   # 미국은 2027-04까지 있어 경고 없음
+
+
+def test_real_calendar_file_is_official_only():
+    cal = kcal.load()
+    assert cal["checked_on"] == "2026-12-06"
+    for e in cal["events"]:
+        assert e["source_url"].startswith(("https://www.bok.or.kr/", "https://mods.go.kr/", "https://www.bls.gov/",
+                                           "https://www.federalreserve.gov/")), e["id"]
+    assert any(e["id"] == "bok-2026-11-26" for e in cal["events"])
+
+
+def _fs(*facts: Fact) -> FactSheet:
+    fs = FactSheet(week="2026-W49", data_date="2026-12-04")
+    for f in facts:
+        fs.add(f)
+    return fs
+
+
+def _inputs(**kw) -> compute.Inputs:
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    series = yaml.safe_load((root / "config/series.yaml").read_text(encoding="utf-8"))
+    sectors = yaml.safe_load((root / "config/sectors.yaml").read_text(encoding="utf-8"))
+    return compute.Inputs(series, sectors, date(2026, 12, 4), "2026-W49", **kw)
+
+
+def test_flow_facts_scale_and_sums():
+    idx = pd.date_range("2025-11-01", "2026-10-01", freq="MS")
+    vals = [1_000_000.0] * 11 + [-18_675_695.0]                               # 백만원
+    r = SourceResult(ok=True, data=pd.DataFrame({"value": vals}, index=idx))
+    inp = _inputs(flows={"F01": r})
+    fs = FactSheet(week="2026-W49", data_date="2026-12-04")
+    compute.flow_facts(fs, inp)
+    f = fs.get("F01")
+    assert f.value == pytest.approx(-18.7) and f.unit == "조원" and f.as_of == "2026-10"
+    assert f.context["sum_3m"] == pytest.approx(-16.7) and f.context["sum_12m"] == pytest.approx(-7.7)
+    assert f.context["direction"] == "순매도" and f.kind == "flow"
+    assert f.released_this_week is False and f.release_basis == "발표일 미상"   # 발표일 모르면 신규로 세지 않는다
+    assert fs.get("F02").kind == "missing"                                    # 받지 못한 투자자는 결측
+
+
+def test_band_and_position():
+    b = compute.band(pd.Series(range(1, 21), dtype=float))
+    assert b["p50"] == pytest.approx(10.5) and b["p25"] < b["p75"]
+    assert compute.band(pd.Series([1.0] * 7)) is None                          # 8개 분기 미만
+    assert compute.band_position(25, b) == "밴드 최상단(90% 초과)"
+    assert compute.band_position(10, b) == "밴드 중간(25~75%)"
+    assert compute.band_position(0.5, b) == "밴드 최하단(10% 미만)"
+
+
+def test_sector_opm_and_cycle():
+    per = pd.period_range("2024Q1", "2026Q2", freq="Q")
+    rows = []
+    for i, p in enumerate(per):
+        rows.append({"stock": "A", "period": p, "op": 10 + i, "revenue": 100})
+        rows.append({"stock": "B", "period": p, "op": 5, "revenue": 100})
+    rows.append({"stock": "A", "period": pd.Period("2026Q3"), "op": 50, "revenue": 100})   # B 없음 → 제외
+    s = compute.sector_opm(pd.DataFrame(rows), ["A", "B"])
+    assert str(s.index[-1]) == "2026Q2" and s.iloc[-1] == pytest.approx((19 + 5) / 200 * 100)
+    c = compute.opm_cycle(s)
+    assert c["chg_qoq"] == pytest.approx(0.5) and c["chg_yoy"] == pytest.approx(2.0)
+    assert c["trend_2q"] == "상승" and c["from_peak"] == pytest.approx(0.0) and c["pct_rank"] == 1.0
+
+
+def test_style_limits_hypothesis_and_hedges():
+    text = ("[해석] A가 B를 이끈다는 것은 가설이다[M01].\n\n[해석] C도 가설이다[M02]. "
+            "D는 확인되지 않았다[M02]. E는 오른다[M02].")
+    issues = verify.style_issues(text)
+    assert [i["sentence"].split("[M")[0] for i in issues] == ["[해석] C도 가설이다", "D는 확인되지 않았다"]
+    assert verify.style_issues("[해석] 단정형 문장이다[M01]. 하나만 가설이다[M01].") == []
+
+
+def test_deep_basis_and_per_primary():
+    fs = _fs(Fact("D03", "반도체 섹터 PBR", 2.1, "배", "2026-12-04", "KRX·DART 가공", "deep", context={"band_pos": "밴드 중간(25~75%)"}),
+             Fact("D04", "반도체 섹터 PER(4개 분기 합산)", 8.0, "배", "2026-12-04", "KRX·DART 가공", "deep"),
+             Fact("D07", "반도체 섹터 영업이익률(분기)", 30.0, "%", "2026Q3", "DART 가공", "deep", context={"trend_2q": "상승"}))
+    bad = "### 밸류에이션\n\n[해석] PER이 8.0배로 저평가다[D04]."
+    types = [i["type"] for i in verify.deep_issues(bad, fs)]
+    assert types.count("missing_basis") == 2 and "per_primary" in types
+    good = ("[관찰] PBR 2.1배는 밴드 중간이다[D03]. 영업이익률은 30.0%다[D07]. "
+            "PER 8.0배는 이익 정점에서 낮아지는 경향이 있어 보조로만 보면 낮은 편이다[D04].")
+    assert verify.deep_issues(good, fs) == []
+    para = verify.basis_paragraph(fs)
+    assert "[D03]" in para and "[D07]" in para and verify.deep_issues(para, fs) == []
+
+
+def test_forbidden_word_ignores_net_buying():
+    fs = _fs(Fact("F01", "외국인 주식 순매수(월간)", -18.7, "조원", "2026-10", "ECOS", "flow"))
+    cfg = {"forbidden_words": ["매수", "매도"]}
+    assert not [i for i in verify.check_section("macro", "외국인은 18.7조원 순매도했다[F01].", fs, cfg).issues
+                if i["type"] == "forbidden_word"]
+    assert [i for i in verify.check_section("macro", "매수 관점이다.", fs, cfg).issues if i["type"] == "forbidden_word"]
+
+
+def test_footnotes_group_consecutive_ids_one_marker():
+    fs = _fs(Fact("M08", "소비자물가 상승률", 2.7, "%", "2026-11", "ECOS", "macro"),
+             Fact("M09", "근원물가 상승률", 2.1, "%", "2026-11", "ECOS", "macro"))
+    h = Footnotes(fs).html("물가는 올랐다[M08][M09]. 다음 문장이다[M08].")
+    assert h.count('class="ru-fn-btn"') == 2 and 'aria-label="근거 2개">[1]' in h
+    assert "[M08]" not in h and "M08M09" not in h
+    assert h.count('<ol class="ru-fn-list"') == 1 and h.count("<li>") == 2      # 문단 끝 목록은 중복 없이
+    assert h.startswith("<p>") and "다음 문장이다" in h.split("</p>")[0]          # 문단이 쪼개지지 않음
+    page = ('<header id="site-header"></header><header id="report-head"></header>' + "".join(
+        f'<section id="{i}"></section>' for i in ("sec-review", "sec-macro", "sec-flows", "sec-sector", "sec-deep",
+                                                  "sec-calendar", "sec-risk", "sec-limits", "sec-archive"))
+            + h + '<footer id="site-footer"></footer>')
+    assert check_page(page) == []
+    assert "raw evidence IDs in body text" in check_page(page.replace("올랐다", "올랐다 [M08]"))
+
+
+def test_calendar_dates_in_event_facts_are_allowed():
+    fs = _fs(Fact("E01", "다음 주 일정: FOMC 통화정책 결정(12/08~09일 회의)", "미국 동부 12/9(수) · 발표 시각 미기재", "",
+                  "2026-12-09", "미국", "calendar"))
+    assert verify.timing_issues("12월 8일부터 회의가 열린다[E01].", fs) == []
+    assert verify.timing_issues("12월 15일에 회의가 열린다[E01].", fs)

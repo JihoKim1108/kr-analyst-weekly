@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .factsheet import FactSheet
-from .verify import SectionCheck, apply_fallbacks, check_section
+from .verify import SectionCheck, apply_fallbacks, basis_paragraph, check_section
 
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 SECTION_PREFIXES = {"review": "T", "macro": "M", "sector": "S", "deep": "MDS", "risk": "MSDT"}
@@ -174,11 +174,22 @@ def _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res: WriteResu
                 res.replaced += [{"section": key, **r} for r in repl]
                 res.log.append(f"{key}: 재작성 후에도 남은 문장 {len(repl)}건 → Fact 기반 대체 문장")
                 chk = check_section(key, text, fs, cfg)
+            if any(i["type"] == "missing_basis" for i in chk.issues) and (para := basis_paragraph(fs)):
+                text = insert_before(text, "### 매크로 연결", para)
+                res.replaced.append({"section": key, "type": "missing_basis", "detail": "밸류에이션 근거 문단 추가",
+                                     "replacement": para})
+                res.log.append(f"{key}: 밸류에이션 근거(D03·D07) 누락 → 코드 문단 추가")
+                chk = check_section(key, text, fs, cfg)
             if not chk.ok:
                 res.log.append(f"{key}: 재작성 후에도 검증 경고 {len(chk.issues)}건")
     res.checks.append(chk)
     res.thesis += thesis
     return text
+
+
+def insert_before(text: str, heading: str, para: str) -> str:
+    i = text.find(heading)
+    return (text[:i] + para + "\n\n" + text[i:]) if i >= 0 else (text.rstrip() + "\n\n" + para)
 
 
 def models() -> tuple[str, str]:

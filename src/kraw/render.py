@@ -1,18 +1,29 @@
-"""Jinja2 → 정적 HTML. 사이트에는 가공된 분석 결과만 게시한다(KRX 원시값 없음)."""
+"""Jinja2 → 정적 HTML(research-ui v1 공통 디자인 시스템, RV-15·16). 사이트에는 가공된 분석 결과만 게시한다(KRX 원시값 없음)."""
 from __future__ import annotations
 
 import html
 import json
 import re
+import shutil
 from pathlib import Path
 
 import markdown as mdlib
 from jinja2 import Environment, FileSystemLoader
 
+from . import charts
 from .factsheet import Fact, FactSheet
 
 ROOT = Path(__file__).resolve().parents[2]
+UI_REL = "vendor/research-ui/v1/"
+SITE_URL = "https://jihokim1108.github.io/kr-analyst-weekly/"
 SECTION_TITLES = {"review": "지난주 판단 점검", "macro": "매크로", "sector": "섹터 로테이션", "risk": "다음 주 체크리스트"}
+ID_GROUP_RE = re.compile(r"(?:\s*\[(?:[MSDTFE]\d{2})\])+")
+ID_RE = re.compile(r"\[([MSDTFE]\d{2})\]")
+BLOCK_RE = re.compile(r"<(p|li)>((?:(?!<(?:p|li)>).)*?)</\1>", re.S)
+STANCE_CLS = {"우호": "stance-up", "중립": "stance-neutral", "비우호": "stance-down"}
+# 본문 순서(RV-12와 같은 원칙: 결론 → 근거 → 일정 → 부록). DOM 순서 테스트가 이 목록을 쓴다.
+ORDER_IDS = ["report-head", "sec-review", "sec-macro", "sec-flows", "sec-sector", "sec-deep", "sec-calendar",
+             "sec-risk", "sec-limits", "sec-archive"]
 
 
 def sections_to_md(sections: dict[str, str]) -> str:
@@ -25,6 +36,7 @@ def md_to_sections(text: str) -> dict[str, str]:
 
 
 def fmt(f: Fact | None, key: str | None = None, sign: bool = False, unit: bool = True) -> str:
+    """단일 포맷 함수: 단위·소수 자릿수·천 단위 구분·부호(−)."""
     if f is None:
         return "—"
     v = f.value if key is None else f.context.get(key)
@@ -33,15 +45,82 @@ def fmt(f: Fact | None, key: str | None = None, sign: bool = False, unit: bool =
     if isinstance(v, str):
         return v
     s = f"{abs(v):,.{f.digits}f}"
-    s = ("+" if v > 0 and sign else "−" if v < 0 else "") + s
-    return s + (f.unit if unit and f.unit not in ("", "개") else "")
+    neg = v < 0 and float(s.replace(",", "")) != 0
+    s = ("+" if v > 0 and sign and float(s.replace(",", "")) != 0 else "−" if neg else "") + s
+    return s + (f.unit if unit and f.unit not in ("", "개") else ("개" if unit and f.unit == "개" else ""))
 
 
-def inline(text: str) -> str:
-    """마크다운 → HTML, [M07] → 각주, [관찰] → 라벨."""
-    h = mdlib.markdown(text, extensions=["sane_lists"])
-    h = re.sub(r"\[([MSDT]\d{2})\]", r'<sup class="f" data-f="\1">\1</sup>', h)
-    return re.sub(r"\[(관찰|해석|전망|주식 함의)\]\s*", r'<span class="kind">\1</span>', h)
+def num(v: float | None, d: int = 1, unit: str = "", sign: bool = False) -> str:
+    if v is None:
+        return "—"
+    s = f"{abs(v):,.{d}f}"
+    zero = float(s.replace(",", "")) == 0
+    return ("−" if v < 0 and not zero else ("+" if sign and v > 0 and not zero else "")) + s + unit
+
+
+def chg_cls(v: float | None) -> str:
+    return "flat" if v is None or round(v, 1) == 0 else ("up" if v > 0 else "down")
+
+
+class Footnotes:
+    """[M08][M09] 같은 연속 근거 표시 → 문장 끝 각주 버튼 1개 + 팝오버(번호·지표명·값·출처).
+    JS가 없거나 인쇄할 때는 문단 끝의 근거 목록(ru-fn-list)이 보인다. Fact ID는 데이터·검증에 그대로 남는다."""
+
+    def __init__(self, fs: FactSheet):
+        self.g = {f.id: f for f in fs.facts}
+        self.n = 0
+
+    def text(self, fid: str) -> str:
+        f = self.g.get(fid)
+        if f is None:
+            return f'<span class="ru-fn-id">{fid}</span>근거 없음'
+        when = f"기준 {f.as_of}" if f.as_of else "기준 —"
+        return (f'<span class="ru-fn-id">{fid}</span>{html.escape(f.label)} {html.escape(fmt(f))}'
+                f' · {html.escape(when)} · {html.escape(f.source)}')
+
+    def item(self, fid: str) -> str:
+        """문단 끝 근거 목록(블록 위치)의 항목."""
+        return f"<li>{self.text(fid)}</li>"
+
+    def marker(self, ids: list[str]) -> str:
+        self.n += 1
+        pid = f"fn-{self.n}"
+        # 팝오버는 문단 안에 들어가므로 블록 요소(ol·li) 대신 span만 쓴다(research-ui v1 README)
+        items = "".join(f'<span class="ru-fn-item">{self.text(i)}</span>' for i in ids)
+        return (f'<span class="ru-fn"><button type="button" class="ru-fn-btn" aria-expanded="false" aria-controls="{pid}" '
+                f'aria-label="근거 {len(ids)}개">[{self.n}]</button><span class="ru-fn-pop" id="{pid}" role="tooltip" hidden>'
+                f'{items}</span></span>')
+
+    def _block(self, inner: str) -> tuple[str, list[str]]:
+        seen: list[str] = []
+
+        def sub(m: re.Match) -> str:
+            ids = list(dict.fromkeys(ID_RE.findall(m.group(0))))
+            seen.extend(i for i in ids if i not in seen)
+            return self.marker(ids)
+
+        return ID_GROUP_RE.sub(sub, inner), seen
+
+    def html(self, md: str) -> str:
+        """마크다운 → HTML. 문단·목록 항목마다 각주를 묶고 끝에 근거 목록을 붙인다."""
+        h = mdlib.markdown(md, extensions=["sane_lists"])
+
+        def blk(m: re.Match) -> str:
+            tag, inner = m.group(1), m.group(2)
+            body, ids = self._block(inner)
+            lst = f'<ol class="ru-fn-list" aria-label="근거 목록">{"".join(self.item(i) for i in ids)}</ol>' if ids else ""
+            return f"<{tag}>{body}</{tag}>{lst}" if tag == "p" else f"<{tag}>{body}{lst}</{tag}>"
+
+        h = BLOCK_RE.sub(blk, h)
+        return re.sub(r"\[(관찰|해석|전망|주식 함의)\]\s*", r'<span class="kind">\1</span>', h)
+
+    def inline(self, text: str) -> str:
+        """한 줄(요약 항목·결론): <p> 없이, 근거 목록은 끝에."""
+        h = self.html(text)
+        return re.sub(r"^<p>(.*?)</p>", r"\1", h, count=1, flags=re.S)
+
+    def single(self, fid: str) -> str:
+        return self.marker([fid]) if fid in self.g else "—"
 
 
 def split_heading(md: str, default: str) -> tuple[str, str]:
@@ -56,7 +135,14 @@ def summary_parts(md: str) -> dict:
     title = next((x[2:].strip() for x in lines if x.startswith("# ")), "주간 전략")
     bullets = [x[2:].strip() for x in lines if x.startswith("- ")]
     concl = next((x.split(":", 1)[1].strip() for x in lines if x.startswith("결론")), "")
-    return {"title": title, "bullets": [inline(b)[3:-4] for b in bullets], "concl": inline(concl)[3:-4] if concl else ""}
+    return {"title": title, "bullets": bullets, "concl": concl}
+
+
+def plain(md: str) -> str:
+    """요약 복사·latest.json용 평문: 근거 ID·라벨 제거."""
+    t = ID_RE.sub("", md)
+    t = re.sub(r"\[(관찰|해석|전망|주식 함의)\]\s*", "", t)
+    return re.sub(r"\s{2,}", " ", t.replace("**", "")).strip()
 
 
 def deep_parts(md: str) -> dict:
@@ -64,75 +150,231 @@ def deep_parts(md: str) -> dict:
     m = re.search(r"^시각:\s*(우호|중립|비우호)\s*$", body, re.M)
     stance = m.group(1) if m else "중립"
     body = re.sub(r"^시각:.*$", "", body, flags=re.M)
-    return {"title": head, "stance": stance, "html": inline(body)}
+    return {"title": head, "stance": stance, "body": body}
 
 
-def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[dict], latest: bool) -> str:
+def deep_charts(name: str, ex: dict, fs: FactSheet) -> list[str]:
+    out = []
+    pb = ex.get("pbr_band")
+    d3 = fs.get("D03")
+    if pb and pb.get("values"):
+        pos = (d3.context.get("band_pos") if d3 else None) or "위치 산출 불가"
+        title = f"{name} 섹터 PBR은 {pb['labels'][0][:4]}년 이후 분기말 분포의 {pos}에 있다"
+        out.append(charts.line_chart(
+            "chart-pbr-band", title,
+            "단위 배, 분기말 값(이번 분기는 기준일 값) · 음영 = 25~75% 구간 · 회색 점선 = 중앙값",
+            f"자료: KRX 시가총액 ÷ DART 분기말 자본총계(코드 계산), 기준일 {fs.data_date}",
+            [{"series": [charts.ser(f"{name} 섹터 PBR", "PBR", "배", 1, pb["labels"], pb["values"])],
+              "baseline": charts.flat("중앙값", "중앙", "배", 1, pb["labels"], pb["p50"]),
+              "band": (pb["p25"], pb["p75"])}]))
+    op = ex.get("opm")
+    d7 = fs.get("D07")
+    if op and op.get("values") and d7 is not None and d7.kind != "missing":
+        pr = d7.context.get("pct_rank")
+        title = (f"{name} 섹터 영업이익률은 {d7.as_of} {fmt(d7)}로 {op['labels'][0][:4]}년 이후 백분위 "
+                 f"{num(pr * 100 if pr is not None else None, 0)}다")
+        out.append(charts.line_chart(
+            "chart-opm", title, "단위 %, 분기 · 회색 점선 = 전체 기간 중앙값",
+            f"자료: DART 분기 재무(연결 우선) 합산, 코드 계산, 기준 {d7.as_of}",
+            [{"series": [charts.ser(f"{name} 섹터 영업이익률", "이익률", "%", 1, op["labels"], op["values"])],
+              "baseline": charts.flat("중앙값", "중앙", "%", 1, op["labels"], op["median"])}]))
+    exc, rs = ex.get("chart") or {}, ex.get("rs") or {}
+    if exc.get("export_yoy") and rs.get("values"):
+        last = exc["export_yoy"][-1]
+        title = f"메모리 수출은 {exc['labels'][-1]} 전년 대비 {num(last, 1, '%', sign=True)}, 아래는 같은 기간 섹터 상대강도다"
+        out.append(charts.line_chart(
+            "chart-export-rs", title, "위: 메모리(HS 854232) 수출 전년동월비(%) · 아래: 바스켓 상대강도(코스피 대비, 첫 달 = 100)",
+            f"자료: 관세청(확정치, 익월 중순 갱신), KRX 시가총액 가공, 기준일 {fs.data_date}",
+            [{"series": [charts.ser("메모리 수출 전년동월비", "수출", "%", 1, exc["labels"], exc["export_yoy"])],
+              "baseline": charts.flat("기준 0%", "기준", "%", 0, exc["labels"], 0.0)},
+             {"series": [charts.ser(f"{name} 상대강도", "상대강도", "", 1, rs["labels"], rs["values"])],
+              "baseline": charts.flat("기준 100", "기준", "", 0, rs["labels"], 100.0)}]))
+    return [c for c in out if c]
+
+
+def flows_vm(fs: FactSheet) -> dict:
+    rows = []
+    for f in fs.facts:
+        if not f.id.startswith("F"):
+            continue
+        rows.append({"fid": f.id, "name": f.label.replace(" 주식 순매수(월간)", ""), "as_of": f.as_of or "—",
+                     "now": fmt(f, sign=True), "cls": chg_cls(f.value if isinstance(f.value, (int, float)) else None),
+                     "prev": fmt(f, "prev", sign=True), "s3": fmt(f, "sum_3m", sign=True), "s12": fmt(f, "sum_12m", sign=True),
+                     "missing": f.kind == "missing"})
+    chart = ""
+    fl = {r["fid"]: r for r in fs.extras.get("flows", [])}
+    if "F01" in fl and fs.get("F01") is not None and fs.get("F01").kind != "missing":
+        r, f1 = fl["F01"], fs.get("F01")
+        s12 = f1.context.get("sum_12m")
+        title = (f"외국인은 {f1.as_of}에 {num(abs(f1.value), 1, '조원')} {f1.context.get('direction')}했고, "
+                 f"12개월 누적은 {num(s12, 1, '조원', sign=True)}다")
+        chart = charts.bar_chart("chart-flows", title, "단위 조원, 월간 순매수(빨강 = 순매수, 파랑 = 순매도), 최근 12개월",
+                                 f"자료: 한국거래소(ECOS 901Y055 재수록) 가공, 기준 {f1.as_of}", "외국인 순매수", "조원", 1,
+                                 list(zip(r["labels"], r["values"])))
+    return {"rows": rows, "chart": chart, "has": any(not r["missing"] for r in rows)}
+
+
+def heat_rows(fs: FactSheet) -> list[dict]:
+    out = []
+    for r in fs.extras.get("heatmap", []):
+        cells = [{"v": num(r.get(k), 1, "%", sign=True), "cls": chg_cls(r.get(k))} for k in ("1w", "1m", "3m", "ytd")]
+        out.append({"name": r["name"], "fid": r["fid"], "cells": cells, "z": num(r.get("z"), 1, sign=True)})
+    return out
+
+
+def kpis(fs: FactSheet) -> list[dict]:
+    g = {f.id: f for f in fs.facts}
+    out = []
+    for fid, lab, key, kunit in (("S01", "코스피 주간", "1m", "1개월"), ("M02", "국고채 3년", "chg_bp", "주간"),
+                                 ("M05", "원/달러", "chg_pct", "주간"), ("M08", "소비자물가(전년비)", "prev", "직전"),
+                                 ("F01", "외국인 순매수(월간)", "sum_12m", "12개월 누적")):
+        f = g.get(fid)
+        if not f or f.kind == "missing":
+            continue
+        c = f.context.get(key)
+        if key == "chg_bp":
+            sub, cls = f"{kunit} {num(c, 0, 'bp', sign=True)}", chg_cls(c)
+        elif key == "chg_pct":
+            sub, cls = f"{kunit} {num(c, 1, '%', sign=True)}", chg_cls(c)
+        elif key == "1m":
+            sub, cls = f"{kunit} {num(c, 1, '%', sign=True)}", chg_cls(c)
+        elif key == "sum_12m":
+            sub, cls = f"{kunit} {num(c, 1, '조원', sign=True)}", chg_cls(c)
+        else:
+            sub, cls = f"{kunit} {num(c, 1, '%')}", ""
+        src = f"{f.source} · 기준 {f.as_of}" + (" · 이번 주 발표" if f.released_this_week and f.kind in ("macro", "flow") else "")
+        value = fmt(f, sign=fid in ("S01", "F01"))
+        out.append({"label": lab, "value": value, "sub": sub, "cls": cls, "src": src, "fid": fid})
+    return out
+
+
+def limits(fs: FactSheet, meta: dict) -> list[str]:
+    out = ["투자자별 수급은 한국거래소가 작성해 ECOS에 다시 싣는 **월간** 자료만 쓴다. KRX OPEN API에는 투자자별 매매 API가 없어 주간·업종·종목(반도체 바스켓) 수급은 싣지 않는다."]
+    cal = fs.extras.get("calendar") or {}
+    for w in cal.get("warnings", []):
+        out.append(w.replace(" — ", ". ").rstrip(".") + ".")
+    out.append("시장 예상치(컨센서스)는 무료 공식 출처가 없어 일정 표에 넣지 않는다. 산업통상부 수출입동향·관세청 확정치는 공식 발표 일정표를 찾지 못해 일정 표에 없다.")
+    out.append("단가 대용치(수출 금액 ÷ 중량)는 제품 구성 변화에도 움직이며 실제 판가가 아니다.")
+    missing = {k: v for k, v in fs.sources.items() if v != "ok"}
+    if missing:
+        out.append("이번 회차 수집 상태: " + "; ".join(f"{k} — {v}" for k, v in missing.items()) + ".")
+    return out
+
+
+def _env() -> Environment:
+    env = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=True)
+    return env
+
+
+def partial(name: str, **kw: str) -> str:
+    s = (ROOT / "vendor/research-ui/v1/partials" / name).read_text(encoding="utf-8").rstrip("\n")
+    for k, v in kw.items():
+        s = s.replace("{{" + k + "}}", v)
+    if "{{" in s:
+        raise ValueError(f"unfilled template token in {name}")
+    return s
+
+
+def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[dict], latest: bool,
+               base: str = "", page_url: str = "", superseded: dict | None = None) -> str:
     fs = FactSheet.load(week_dir / "factsheet.json")
     secs = md_to_sections((week_dir / "report.md").read_text(encoding="utf-8"))
     vr = json.loads((week_dir / "verify.json").read_text(encoding="utf-8"))
     meta = json.loads((week_dir / "meta.json").read_text(encoding="utf-8"))
     thesis = json.loads((week_dir / "thesis.json").read_text(encoding="utf-8"))
-    g = {f.id: f for f in fs.facts}
-    tips = {f.id: [f.label, fmt(f), f.as_of or "—", f.source] for f in fs.facts}
-    for f in fs.facts:  # context도 툴팁에 짧게
-        ctx = ", ".join(f"{k} {v}" for k, v in f.context.items() if v is not None and k not in ("error",))
-        if ctx:
-            tips[f.id][1] += f" · {ctx[:120]}"
-    kpi = []
-    for fid, lab, sub in (("S01", "코스피 주간", ("1m", "1개월")), ("M02", "국고채 3년", ("chg_bp", "주간")),
-                          ("M05", "원/달러", ("chg_pct", "주간")), ("M08", "소비자물가", ("prev", "전월")),
-                          ("M14", "메모리 수출", None)):
-        f = g.get(fid)
-        if not f:
-            continue
-        v = f.value if isinstance(f.value, (int, float)) else 0
-        cls = "up" if fid in ("S01", "M14") and v > 0 else "dn" if fid in ("S01", "M14") and v < 0 else ""
-        s = ""
-        if sub and f.context.get(sub[0]) is not None:
-            c = f.context[sub[0]]
-            unit = "bp" if sub[0] == "chg_bp" else "%" if (f.unit == "%" or sub[0] == "chg_pct") else ""
-            sign = "" if sub[0] == "prev" else ("+" if c > 0 else "−" if c < 0 else "")
-            s = f"{sub[1]} {sign}{abs(c):g}{unit}"
-        elif fid == "M14":
-            s = f"전년동월비 · {f.as_of or ''}"
-        if fid == "M08" and f.as_of:
-            lab += f" ({f.as_of}{' · 신규' if f.released_this_week else ''})"
-        kpi.append({"label": lab, "value": fmt(f, sign=fid in ("S01", "M14")), "cls": cls, "sub": s, "fid": fid})
+    fn = Footnotes(fs)
+    summ = summary_parts(secs.get("summary", ""))
+    concl_html = fn.inline(summ["concl"]) if summ["concl"] else ""   # 각주 번호는 화면 순서대로
+    key_points = [fn.inline(b) for b in summ["bullets"]]
     review = [{"claim": f.label.split(": ", 1)[-1], "cond": f.context.get("condition", ""), "now": fmt(f),
-               "res": f.context.get("triggered") or f.context.get("status", ""), "data": f.context.get("data", ""), "fid": f.id}
-              for f in fs.facts if f.id.startswith("T")]
+               "res": f.context.get("triggered") or f.context.get("status", ""), "data": f.context.get("data", ""),
+               "fn": fn.single(f.id)} for f in fs.facts if f.id.startswith("T")]
+    review_html = fn.html(split_heading(secs.get("review", ""), SECTION_TITLES["review"])[1])
+    macro_head, macro_body = split_heading(secs.get("macro", ""), SECTION_TITLES["macro"])
+    macro_html = fn.html(macro_body)
     macro = [{"label": f.label, "now": fmt(f), "prev": fmt(f, "prev_week" if "prev_week" in f.context else "prev"),
-              "basis": ("주간" if "prev_week" in f.context else (f.as_of or "—") + (" · 신규" if f.released_this_week else "")),
-              "fid": f.id} for f in fs.facts if f.id.startswith("M")]
-    deep_md = [(k, v) for k, v in secs.items() if k.startswith("deep")]
+              "basis": ("주간 비교" if "prev_week" in f.context else (f.as_of or "—")),
+              "rel": (("결정 " if f.release_basis == "결정일" else "발표 ") + f.released_at) if f.released_at and "prev_week" not in f.context
+              else ("" if "prev_week" in f.context else f.release_basis),
+              "new": f.released_this_week and "prev_week" not in f.context, "fn": fn.single(f.id),
+              "missing": f.kind == "missing"} for f in fs.facts if f.id.startswith("M")]
+    flows = flows_vm(fs)
+    sector_head, sector_body = split_heading(secs.get("sector", ""), SECTION_TITLES["sector"])
+    sector_html = fn.html(sector_body)
+    heat = heat_rows(fs)
+    for h in heat:
+        h["fn"] = fn.single(h["fid"])
     deeps = []
+    deep_md = [(k, v) for k, v in secs.items() if k.startswith("deep")]
     for i, (k, v) in enumerate(deep_md):
         ex = fs.extras.get("deep", [{}])[i] if i < len(fs.extras.get("deep", [])) else {}
+        dp = deep_parts(v)
         fal = []
         for t in thesis:
             f = fs.by_label(t["falsify"]["fact_label"])
-            margin = None if f is None or not isinstance(f.value, (int, float)) else abs(f.value - t["falsify"]["threshold"])
-            fal.append({"cond": f"{t['falsify']['fact_label']} {t['falsify']['op']} {t['falsify']['threshold']:g}",
-                        "now": fmt(f), "margin": "—" if margin is None else f"{margin:,.{f.digits}f}"})
-        deeps.append({"key": k.split(":")[-1], **deep_parts(v), "stocks": ex.get("stocks", []), "falsify": fal,
-                      "chart": {"ex": ex.get("chart"), "rs": ex.get("rs")}})
-    others = {}
-    for k in ("review", "macro", "sector", "risk"):
-        head, body = split_heading(secs.get(k, ""), SECTION_TITLES[k])
-        others[k] = {"title": head, "html": inline(body)}
-    badge = (f"검증 {'통과' if vr['ok'] else '경고'} · 숫자 대조 {vr['numbers_ok']}/{vr['numbers_checked']}"
-             + (f" · 비평 반영 {vr.get('critic_applied', 0)}건" if vr.get("critic_applied") else ""))
-    warn = {k: v["issues"] for k, v in vr["sections"].items() if not v["ok"]}
-    env = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=True)
-    return env.get_template("report.html.j2").render(
-        fs=fs, meta=meta, summ=summary_parts(secs.get("summary", "")), kpis=kpi, review=review, macro=macro,
-        sec=others, deeps=deeps, heat=fs.extras.get("heatmap", []), badge=badge, vr=vr, warn=warn,
-        tips=json.dumps(tips, ensure_ascii=False), explorer=json.dumps(explorer, ensure_ascii=False) if explorer else None,
-        css=(ROOT / "templates/style.css").read_text(encoding="utf-8"), cfg=cfg, archive=archive, latest=latest,
-        lead_chart=json.dumps(deeps[0]["chart"] if deeps else {}, ensure_ascii=False),
-        src_missing={k: v for k, v in fs.sources.items() if v != "ok"},
+            thr = float(t["falsify"]["threshold"])
+            margin = None if f is None or not isinstance(f.value, (int, float)) else abs(f.value - thr)
+            d = f.digits if f is not None else 1
+            fal.append({"cond": f"{t['falsify']['fact_label']} {t['falsify']['op']} {num(thr, d)}",
+                        "now": fmt(f), "margin": num(margin, d)})
+        stocks = [{**s, "pbr": num(s.get("pbr"), 1, "배"), "per": num(s.get("per"), 1, "배"), "opm": num(s.get("opm"), 1, "%"),
+                   "op_yoy": num(s.get("op_yoy"), 1, "%", sign=True), "fn": fn.single(s["fid"])} for s in ex.get("stocks", [])]
+        deeps.append({"key": k.split(":")[-1], "title": dp["title"], "stance": dp["stance"],
+                      "stance_cls": STANCE_CLS.get(dp["stance"], "stance-none"), "html": fn.html(dp["body"]),
+                      "stocks": stocks, "falsify": fal, "charts": deep_charts(ex.get("name", "섹터"), ex, fs)})
+    cal = fs.extras.get("calendar") or {}
+    cal_rows = []
+    for e in cal.get("upcoming", []):
+        prior = ", ".join(f"{p['label']} {p['display']}({p['as_of']})" for p in e.get("prior", [])) if e.get("prior") else ""
+        if not prior:
+            ps = []
+            for fid in e.get("related_anchor_ids") or []:
+                f = fs.get(fid)
+                if f is not None and f.kind != "missing":
+                    ps.append(f"{f.label} {fmt(f)}({f.as_of})")
+            prior = ", ".join(ps)
+        cal_rows.append({"when": e["when_ko"], "event": e["event_ko"], "scope": e.get("scope", ""), "prior": prior or "—",
+                         "src": e["source_url"], "note": e.get("note_ko", "")})
+    risk_head, risk_body = split_heading(secs.get("risk", ""), SECTION_TITLES["risk"])
+    risk_html = fn.html(risk_body)
+    summary_text = "\n".join([summ["title"]] + [f"- {plain(b)}" for b in summ["bullets"]] +
+                             ([f"결론: {plain(summ['concl'])}"] if summ["concl"] else []) + [page_url or SITE_URL])
+    sources = ("<ul><li>한국거래소 KRX OPEN API(업종지수·종목 시가총액, 가공값만 게시)</li><li>한국은행 ECOS(금리·환율·물가·경기, "
+               "투자자별 주식거래는 한국거래소 작성 자료의 ECOS 재수록본)</li><li>관세청 수출입 무역통계(공공데이터포털)</li>"
+               "<li>금융감독원 DART(분기 재무)</li><li>일정: 한국은행 금융통화위원회·국가데이터처 보도계획·미국 연준·BLS 공식 일정표</li></ul>"
+               "<p>원천 데이터는 게시하지 않는다.</p>")
+    gen = (f"<p>데이터 기준 {html.escape(fs.data_date)} · 생성 {html.escape(meta['generated'])} · 작성 {html.escape(meta['writer'])} · "
+           f"비평 {html.escape(meta['critic'])}</p><p>검증(코드): 숫자 대조 {vr['numbers_ok']}/{vr['numbers_checked']} · "
+           f"시점 대조 · 문체 검사 · 재작성 후에도 남은 문장은 Fact 기반 문장으로 대체</p>")
+    return _env().get_template("report.html.j2").render(
+        fs=fs, meta=meta, summ=summ, key_points=key_points, concl_html=concl_html, kpis=kpis(fs), review=review,
+        review_html=review_html, macro=macro, macro_head=macro_head, macro_html=macro_html, flows=flows,
+        sector_head=sector_head, sector_html=sector_html, heat=heat, deeps=deeps, cal_rows=cal_rows, cal=cal,
+        risk_html=risk_html, limits=[fn.html(x).replace("<p>", "").replace("</p>", "") for x in limits(fs, meta)],
+        explorer=json.dumps(explorer, ensure_ascii=False) if explorer else None, cfg=cfg, archive=archive, latest=latest,
+        base=base, page_url=page_url, summary_text=summary_text, correction=meta.get("correction"), superseded=superseded,
+        ru_head=partial("head.html", ASSET=base + UI_REL),
+        ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"'),
+        ru_footer=partial("site-footer.html", SOURCES=sources, DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED=gen),
+        order_ids=ORDER_IDS,
     )
+
+
+def latest_json(week_dir: Path) -> dict:
+    meta = json.loads((week_dir / "meta.json").read_text(encoding="utf-8"))
+    s = summary_parts(md_to_sections((week_dir / "report.md").read_text(encoding="utf-8")).get("summary", ""))
+    mock = meta.get("mock_data") or meta.get("mock_llm")
+    title = html.unescape(s["title"]) + (" — 테스트 데이터(mock), 공개용 아님" if mock else "")
+    return {"title": title, "date": meta["data_date"], "label": f"한국 주간 전략 · {week_dir.name}",
+            "summary": plain(s["concl"]) if s["concl"] else "", "url": SITE_URL,
+            "corrected": bool(meta.get("correction"))}
+
+
+def _archive_entry(p: Path, superseded_of: str | None = None) -> dict:
+    m = json.loads((p / "meta.json").read_text(encoding="utf-8"))
+    s = summary_parts(md_to_sections((p / "report.md").read_text(encoding="utf-8")).get("summary", ""))
+    return {"week": p.name if not superseded_of else superseded_of, "slug": p.name, "title": html.unescape(s["title"]),
+            "date": m["data_date"], "corrected": bool(m.get("correction")), "superseded": bool(superseded_of)}
 
 
 def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) -> None:
@@ -145,15 +387,51 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
     elif data.exists():
         explorer = json.loads(data.read_text(encoding="utf-8"))
     weeks = sorted((p for p in reports_dir.glob("*-W*") if (p / "report.md").exists()), reverse=True)
+    # 정정 전 버전: reports/_superseded/<주>-v<n>/ (정정 재발행 때 원본을 옮겨 둔 것)
+    old = sorted((p for p in (reports_dir / "_superseded").glob("*-W*-v*") if (p / "report.md").exists()), reverse=True) \
+        if (reports_dir / "_superseded").exists() else []
     archive = []
     for p in weeks:
-        m = json.loads((p / "meta.json").read_text(encoding="utf-8"))
-        s = summary_parts(md_to_sections((p / "report.md").read_text(encoding="utf-8")).get("summary", ""))
-        v = json.loads((p / "verify.json").read_text(encoding="utf-8"))
-        archive.append({"week": p.name, "title": html.unescape(s["title"]), "date": m["data_date"], "ok": v["ok"]})
+        archive.append(_archive_entry(p))
+        for o in old:
+            if o.name.rsplit("-v", 1)[0] == p.name:
+                archive.append(_archive_entry(o, superseded_of=f"{p.name} 정정 전({o.name.rsplit('-v', 1)[1]}판)"))
     for i, p in enumerate(weeks):
-        page = build_page(p, explorer if i == 0 else None, cfg, archive, latest=i == 0)
-        (site / "w" / f"{p.name}.html").write_text(page.replace('href="./', 'href="../'), encoding="utf-8")
+        sub = build_page(p, None, cfg, archive, latest=False, base="../", page_url=f"{SITE_URL}w/{p.name}.html")
+        (site / "w" / f"{p.name}.html").write_text(sub, encoding="utf-8")
         if i == 0:
+            page = build_page(p, explorer, cfg, archive, latest=True, base="", page_url=SITE_URL)
             (site / "index.html").write_text(page, encoding="utf-8")
+            (site / "latest.json").write_text(json.dumps(latest_json(p), ensure_ascii=False, indent=1), encoding="utf-8")
+    for o in old:
+        current = o.name.rsplit("-v", 1)[0]
+        sup = {"current": f"../w/{current}.html", "week": current}
+        page = build_page(o, None, cfg, archive, latest=False, base="../", page_url=f"{SITE_URL}w/{o.name}.html", superseded=sup)
+        (site / "w" / f"{o.name}.html").write_text(page, encoding="utf-8")
+    dst = site / UI_REL
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(ROOT / "vendor/research-ui/v1", dst, ignore=shutil.ignore_patterns("README.md", "partials"))
+    (site / "static").mkdir(exist_ok=True)
+    shutil.copy(ROOT / "templates/site.css", site / "static/site.css")
     (site / ".nojekyll").write_text("", encoding="utf-8")
+
+
+REQUIRED_IDS = ["site-header", "report-head", "sec-review", "sec-macro", "sec-flows", "sec-sector", "sec-deep",
+                "sec-calendar", "sec-risk", "sec-limits", "sec-archive", "site-footer"]
+
+
+def check_page(page: str) -> list[str]:
+    """필수 섹션 존재·순서, 본문 내 연속 근거 ID 0건, 미검증 표시 0건."""
+    problems = [f"missing #{i}" for i in REQUIRED_IDS if f'id="{i}"' not in page]
+    pos = [page.find(f'id="{i}"') for i in ORDER_IDS if f'id="{i}"' in page]
+    if pos != sorted(pos):
+        problems.append("section order differs from ORDER_IDS")
+    body = re.sub(r'<span class="ru-fn-pop".*?</span></span></span>|<ol class="ru-fn-list".*?</ol>|<script.*?</script>', "", page, flags=re.S)
+    if re.search(r"\[[MSDTFE]\d{2}\]", body) or re.search(r"(?:[MSDTFE]\d{2}\s*){2,}", re.sub(r"<[^>]+>", " ", body)):
+        problems.append("raw evidence IDs in body text")
+    if re.search(r"<p>(?:(?!</p>).)*?<(?:ol|ul|li|div|table)\b", page, flags=re.S):
+        problems.append("block element inside a paragraph (parser would split it)")
+    if "미검증" in page:
+        problems.append("unverified mark on page")
+    return problems

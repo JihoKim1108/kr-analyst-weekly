@@ -13,9 +13,10 @@
 | Layer 1 매크로 | 기준금리, 국고채 3·10년, 장단기 스프레드, 원/달러·엔·위안, 물가, 경기종합지수, 수출, 반도체·메모리 수출, 경상수지 | 글 + 표. "이번 주 새로 발표된 것"과 "누적 추세"를 나눈다 |
 | Layer 1.5 지표 탐색기 | ECOS·관세청 지표 35개, 2016년 1월부터 | 인터랙티브 차트(SVG + 바닐라 JS, 의존성 없음). 서술 없음 |
 | Layer 2 섹터 스캔 | KOSPI 업종지수 전체의 1주·1개월·3개월·연초 이후 수익률, 상대강도 z-score, 52주 위치 | 히트맵 + 최대 5문장 |
-| Layer 3 심층 | 반도체 하나만. 대표 종목 실적(DART)·밸류에이션(PBR, 4개 분기 PER)과 과거 분포 위치, 수출 단가·물량 분해, 섹터 시각과 반증 조건 | 글 중심 |
+| Layer 1 수급 | 투자자별(외국인·기관·개인·기타법인) **월간** 순매수, 3·12개월 누적(한국거래소 작성, ECOS 재수록) | 표 + 막대 차트. 주간·업종 수급은 공식 API가 없어 없음 |
+| Layer 3 심층 | 반도체 하나만. 판단 중심은 섹터 PBR 밴드(분기말 분포 위치)와 영업이익률 사이클 위치. 4개 분기 PER은 보조. 수출 단가·물량 분해, 섹터 시각과 반증 조건 | 글 + 정적 차트 3개 |
 
-이 밖에 "지난주 판단 점검"(지난주 반증 조건을 이번 주 데이터로 기계적으로 평가)과 "다음 주 체크리스트"가 붙는다. 예시 화면은 [docs/sample-report.html](docs/sample-report.html)(가상 수치)이다.
+이 밖에 "지난주 판단 점검"(지난주 반증 조건을 이번 주 데이터로 기계적으로 평가), "다음 주 일정"(공식 일정표, `config/calendar.yaml`), "다음 주 체크리스트", "데이터 한계"가 붙는다. 근거 Fact ID는 문장 끝 각주 버튼 하나로 묶어 누르면 근거(지표·값·기준·출처)가 보인다. 화면은 허브의 공통 디자인 시스템(research-ui v1, `vendor/`)을 쓴다. 예시 화면은 [docs/sample-report.html](docs/sample-report.html)(가상 수치)이다.
 
 ## 구조
 
@@ -30,14 +31,17 @@ config/      series.yaml(지표 정의·검증 기록) · sectors.yaml(업종 �
 src/kraw/    sources/{ecos,krx,dart,customs}.py · schemas.py · compute.py · factsheet.py
              writer.py · mockllm.py · verify.py · render.py · main.py
 prompts/     analyst_system.md · section_*.md · critic.md   (코드와 분리)
-templates/   report.html.j2 · style.css
+templates/   report.html.j2 · site.css(한국 전용 구성요소, 디자인 토큰만 사용)
+vendor/      research-ui/v1 (허브 원본 복사본, scripts/check_ui_sync.py로 해시 확인)
+config/      calendar.yaml(공식 발표 일정, 출처 URL 포함)
+docs/        DECISIONS.md(자율 결정·사실 확인) · RUNBOOK.md(운영·유지보수·정정 절차)
 tests/       어댑터·계산·검증 테스트, fixtures/(녹화 응답 + 합성 데이터 가짜 API)
 reports/     주차별 파생 산출물: YYYY-Www/{factsheet.json, report.md, thesis.json, verify.json, meta.json}
 site/        빌드 결과 (gh-pages 배포 전용, 커밋하지 않음)
 ```
 
 - 소스 하나가 실패해도 보고서는 "결측" 표시와 함께 발행된다. ECOS와 KRX가 **동시에** 실패할 때만 발행을 멈추고 Issue를 연다.
-- 검증 실패 섹션은 1회 재작성한다. 그래도 실패하면 발행하되 섹션 위에 "검증 경고"를 띄우고 Issue를 연다.
+- 검증(숫자·시점·문체·밸류에이션 근거 구조) 실패 섹션은 1회 재작성한다. 그래도 남은 문장은 인용 Fact로 코드가 만든 문장으로 바꾸고, 내역은 `verify.json`·Actions 요약·Issue에만 남긴다(공개 페이지에 경고 배지 없음).
 - `config/series.yaml`에 지표를 추가하면 탐색기와 Fact Sheet에 자동 반영된다. `sectors.yaml`의 `deep`에 섹터를 추가하면 같은 코드로 심층 분석이 돈다.
 - DB·점수·티어·랭킹 없음. 실행마다 공식 API에서 새로 받는다.
 - 전체 Python 코드(src) 약 1,850줄.
@@ -52,6 +56,8 @@ python -m kraw run --mock-llm   # 실제 데이터 + 모의 LLM
 python -m kraw doctor           # 키·엔드포인트·코드·업종명 점검 (키 없어도 무엇이 없는지 출력)
 python -m kraw sectors          # KRX 응답의 업종명 전체를 config/krx_index_names.yaml로 저장하고 대조
 python -m kraw render [--explorer] # reports/ 로 사이트만 다시 생성(--explorer: ECOS·관세청만 다시 받아 탐색기 포함)
+python -m kraw check-site       # 생성된 site/ 검사(필수 섹션·순서·각주·문단 구조)
+make verify                     # 테스트 + 디자인 시스템 해시 + dry-run + 사이트 검사
 pytest -q                       # 네트워크 없이 통과
 ```
 

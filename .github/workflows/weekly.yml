@@ -53,6 +53,9 @@ jobs:
       - name: Rebuild site only
         if: env.MODE == 'site_only'
         run: python -m kraw render --explorer
+      - name: Check site
+        if: env.MODE == 'site_only'
+        run: python -m kraw check-site
       - name: Run pipeline
         id: run
         if: env.MODE != 'site_only'
@@ -67,7 +70,15 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           week=$(head -1 run.log | awk '{print $2}')  # "[kraw] 2026-W49 · ..."
           echo "week=$week" >> "$GITHUB_OUTPUT"
+          {
+            echo "## 한국 주간 전략 $week"
+            echo "- 종료 코드: $code"
+            grep -E "숫자 대조|⚠|대체 문장|검증 경고" run.log | sed 's/^ */- /' || true
+          } >> "$GITHUB_STEP_SUMMARY"
           exit 0
+      - name: Check site
+        if: env.MODE != 'site_only' && steps.run.outputs.code == '0'
+        run: python -m kraw check-site
       - name: Commit derived reports only
         if: env.MODE != 'site_only'
         run: |
@@ -92,7 +103,7 @@ jobs:
           fi
           if [ -f "$vf" ] && [ "$(python -c "import json;print(json.load(open('$vf'))['ok'])")" != "True" ]; then
             {
-              echo "검증 경고가 있는 채로 발행했습니다. 섹션 상단에 경고 배지가 표시됩니다."
+              echo "재작성·대체 후에도 남은 검증 경고가 있습니다(공개 페이지에는 표시하지 않음). 내역:"
               echo
               echo '```json'
               cat "$vf"

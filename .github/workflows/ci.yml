@@ -20,4 +20,6 @@ jobs:
           cache: pip
       - run: pip install -e '.[dev]'
       - run: pytest -q
+      - run: python scripts/check_ui_sync.py   # 허브 원본이 없으면 manifest 기준으로 검사
       - run: python -m kraw dry-run --mock-llm
+      - run: python -m kraw check-site --site .dryrun/site

@@ -80,6 +80,10 @@ class MockLLM:
             elif f not in new:
                 lines.append(f"{f.label}는 {_v(f)}{f.unit}로 3개월 평균 {_v(f, '3m_avg')}{f.unit}와 비교된다[{f.id}].")
         out.append("[관찰] " + " ".join(lines))
+        out.append("### 수급")
+        fl = [f for f in self._f("F") if f.kind != "missing"]
+        out.append("[관찰] " + (" ".join(f"{f.as_of} {f.label}는 {_v(f)}조원, 12개월 누적 {_v(f, 'sum_12m')}조원이다[{f.id}]." for f in fl)
+                                or "투자자별 수급은 결측이다."))
         out.append("[주식 함의] 모의 응답이므로 함의는 서술하지 않는다. 지표 사이의 인과는 확인하지 않았다.")
         return "\n\n".join(out)
 
@@ -118,13 +122,15 @@ class MockLLM:
                 out.append("[해석] 이번 주 신규 수출 데이터가 없으므로 판단 유지(새 정보 없음)다[D06].")
         else:
             out.append("[관찰] 수출 분해 데이터는 결측이다.")
-        out.append("### 실적과 밸류에이션")
+        out.append("### 밸류에이션: PBR 밴드와 이익률 사이클")
         if d.get("D03") and d["D03"].kind != "missing":
-            out.append(f"[관찰] 섹터 PBR은 {_v(d['D03'])}배, 과거 분포 백분위는 {_v(d['D03'], 'pct_rank')}다[D03]. "
-                       "[해석] 수출 증가는 실적 개선의 필요조건이지만 충분조건은 아니다.")
+            out.append(f"[관찰] 섹터 PBR은 {_v(d['D03'])}배로 {d['D03'].context.get('band_pos') or '밴드 위치 산출 불가'}다[D03].")
         else:
             out.append("[관찰] 밸류에이션은 결측이다.")
-        out.append("### 매크로 연결\n\n[해석] 수출과 섹터 상대강도가 함께 움직이는지는 이 데이터로 인과를 확인할 수 없다. 가설로 남긴다.")
+        if d.get("D07") and d["D07"].kind != "missing":
+            out.append(f"[관찰] 섹터 영업이익률은 {d['D07'].as_of} {_v(d['D07'])}%이고 2016년 이후 백분위는 {_v(d['D07'], 'pct_rank')}다[D07]. "
+                       "[해석] 수출 증가는 실적 개선의 필요조건이지만 충분조건은 아니다.")
+        out.append("### 매크로 연결\n\n[해석] 수출과 섹터 상대강도가 함께 움직이는지는 이 데이터로 인과를 확인할 수 없다.")
         out.append("### 반증 조건\n\n[전망] 기본 반증 조건을 다음 주에 기계적으로 점검한다.")
         th = []
         fd = re.search(r"기본 반증 조건 후보[^:]*: ([^\n]+)", user)
@@ -138,6 +144,8 @@ class MockLLM:
     def risk(self):
         g = {f.id: f for f in self.fs.facts}
         items = []
+        for e in self._f("E")[:2]:
+            items.append(f"**{e.label.replace('다음 주 일정: ', '')}**: {e.value}에 나온다[{e.id}]. 결과가 금리·환율로 이어지는지 확인한다.")
         for fid, why in (("M14", "관세청 확정치 갱신 여부를 확인한다"), ("M02", "단기금리 방향을 확인한다"), ("D03", "밸류에이션 부담을 확인한다")):
             f = g.get(fid)
             if f and f.kind != "missing":

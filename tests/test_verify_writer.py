@@ -117,8 +117,12 @@ def test_dry_run_end_to_end(tmp_path, monkeypatch):
     th = json.loads((wk / "thesis.json").read_text())
     assert th and th[0]["falsify"]["fact_label"]
     html = (tmp_path / "site" / "index.html").read_text()
-    for must in ("KRX 통계정보", "투자 권유가 아니다", 'data-f="M02"', "경제지표 탐색기", "모의 데이터", "검증 통과"):
-        assert must in html
+    for must in ("KRX OPEN API", "투자 권유가 아니다", 'class="ru-fn-btn"', "경제지표 탐색기", "모의 데이터", "숫자 대조",
+                 'id="sec-flows"', 'id="sec-calendar"', 'id="chart-pbr-band"', 'id="chart-opm"'):
+        assert must in html, must
+    from kraw.render import check_page
+    assert check_page(html) == []
+    assert json.loads((tmp_path / "site" / "latest.json").read_text())["date"] == "2026-12-04"
     ex = json.loads((tmp_path / "site" / "data" / "macro_series.json").read_text())
     assert len(ex["series"]) >= 34 and not any("KRX" in s["s"] for s in ex["series"])
 

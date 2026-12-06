@@ -50,3 +50,6 @@
   .ctl { display: block; } .ctl > span { display: block; margin-bottom: 6px; }
 }
 @media print { .ctl, .efig, .stats, .kgrid, #sec-explore { display: none; } }
+
+/* KPI 카드의 변동 줄은 좁은 칸에서 잘리지 않게 줄바꿈을 허용한다 */
+.ru-kpi .ru-chg { white-space: normal; overflow-wrap: anywhere; }

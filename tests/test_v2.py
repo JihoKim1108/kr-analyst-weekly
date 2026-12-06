@@ -179,3 +179,11 @@ def test_tidy_text_and_minus_check():
     head = partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR="")
     foot = partial("site-footer.html", SOURCES="<p>a</p>", DISCLAIMER="<p>b</p>", GENERATED="<p>c</p>")
     assert "ASCII hyphen used as minus sign in visible text" in check_page(head + "<p>수익률 -26.2%</p>" + foot)
+
+
+def test_rendered_style_frequency_per_section():
+    from kraw.render import style_page_problems
+    ok = '<section id="sec-macro"><p>단정이다. 다만 원인은 확인되지 않았다.</p></section>'
+    assert style_page_problems(ok) == []
+    bad = '<section id="sec-macro"><p>가설이다. 또 가설이다. 불확실하다.</p></section>'
+    assert style_page_problems(bad) and "sec-macro" in style_page_problems(bad)[0]

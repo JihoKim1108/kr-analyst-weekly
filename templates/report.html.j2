@@ -17,7 +17,7 @@
 {{ ru_header|safe }}
 <main id="main" class="ru-wrap">
 {% if meta.mock_data or meta.mock_llm %}<div class="ru-limits" role="note"><strong>테스트 데이터</strong> {% if meta.mock_data %}모의 데이터 — 파이프라인 점검용 합성 수치이며 실제 지표가 아닙니다.{% endif %}{% if meta.mock_llm %} 본문은 모의 LLM이 기계적으로 생성했습니다.{% endif %}</div>{% endif %}
-{% if superseded %}<div class="ru-correction" role="note"><strong>정정 전 버전</strong> 이 페이지는 {{ superseded.week }}의 정정 전 원본으로, 기록을 위해 보존합니다. <a href="{{ superseded.current }}">정정된 보고서 보기</a></div>{% endif %}
+{% if superseded %}<div class="ru-correction" id="superseded" role="note"><strong>정정 전 버전</strong> 이 페이지는 {{ superseded.week }}의 정정 전 원본으로, 기록을 위해 보존합니다. <a href="{{ superseded.current }}">정정된 보고서 보기</a></div>{% endif %}
 <div class="ru-layout">
 <details class="ru-toc" open><summary>목차</summary><ol>
   <li><a href="#sec-review">지난주 판단 점검</a></li>

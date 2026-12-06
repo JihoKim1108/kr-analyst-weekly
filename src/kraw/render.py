@@ -471,7 +471,24 @@ def check_page(page: str) -> list[str]:
         problems.append("ASCII hyphen used as minus sign in visible text")
     if shell_dom.skeleton(page) != shell_skeleton():
         problems.append("site header/footer structure differs from the shared research-ui partials (RV-16)")
+    if 'id="superseded"' not in page:          # 정정 전 보존본은 원문 그대로 두므로 문체 검사 대상이 아니다
+        problems += style_page_problems(page)
     return problems
+
+
+def style_page_problems(page: str) -> list[str]:
+    """렌더 결과 단어 빈도(RV-14): 섹션마다 '가설' 1회, 불확실성 고지 문장 1개까지."""
+    from .verify import HEDGE_RE, HYPO_RE, sentences
+    body = re.sub(r'<(script|style)\b.*?</\1>|<span class="ru-fn-pop".*?</span></span></span>'
+                  r'|<ol class="ru-fn-list".*?</ol>|<div class="ru-sr">.*?</div>', " ", page, flags=re.S)
+    out = []
+    for m in re.finditer(r'<section[^>]*id="(sec-[a-z-]+)"(.*?)</section>', body, re.S):
+        text = html.unescape(re.sub(r"<[^>]+>", " ", m.group(2)))
+        hypo = len(HYPO_RE.findall(text))
+        hedge = sum(1 for s in sentences(text) if HEDGE_RE.search(s))
+        if hypo > 1 or hedge > 1:
+            out.append(f"#{m.group(1)}: '가설' {hypo}회, 불확실성 고지 {hedge}문장 (섹션당 1회, RV-14)")
+    return out
 
 
 def shell_skeleton() -> list:

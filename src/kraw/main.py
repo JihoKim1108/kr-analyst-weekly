@@ -139,6 +139,7 @@ def run(args) -> int:
     print("[4/5] verify")
     vs = summarize(wr.checks)
     vs["critic_applied"] = wr.critic_applied
+    vs["replaced"] = wr.replaced
     print(f"  {'통과' if vs['ok'] else '경고'} · 숫자 대조 {vs['numbers_ok']}/{vs['numbers_checked']}")
     out.mkdir(parents=True, exist_ok=True)
     fs.save(out / "factsheet.json")

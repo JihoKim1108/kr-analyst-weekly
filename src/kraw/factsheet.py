@@ -31,10 +31,14 @@ class Fact:
     unit: str
     as_of: str | None
     source: str
-    kind: str  # macro | sector | deep | thesis | missing
+    kind: str  # macro | sector | deep | thesis | flow | calendar | missing
     released_this_week: bool = False
     digits: int | None = None
     context: dict[str, Any] = field(default_factory=dict)
+    # 시점(RV-01): 관측 기준일과 발표·결정일을 구분한다. as_of는 표시용(관측 기간)으로 유지.
+    obs_date: str | None = None        # 관측 기준일(YYYY-MM-DD 또는 YYYY-MM)
+    released_at: str | None = None     # 발표·결정일(YYYY-MM-DD). 모르면 None
+    release_basis: str = ""            # 결정일 | 관측일(일별 시장 데이터) | 공식 발표 일정 | 직전 회차 이후 갱신 | 발표일 미상
 
     def __post_init__(self):
         d = self.digits if self.digits is not None else DIGITS.get(self.unit, 1)
@@ -91,9 +95,12 @@ class FactSheet:
         facts = [Fact(**f) for f in d.pop("facts")]
         return cls(facts=facts, **d)
 
-    def for_prompt(self, prefixes: str = "MSDT") -> str:
-        """LLM에 넘기는 사실 목록(한 줄에 하나)."""
+    def for_prompt(self, prefixes: str = "MSDTFE") -> str:
+        """LLM에 넘기는 사실 목록(한 줄에 하나). 발표·결정일과 이번 주 신규 여부를 함께 준다."""
+        wk = self.extras.get("week_range") or {}
         lines = []
+        if wk:
+            lines.append(f"(보고서 주간: {wk.get('start')} ~ {wk.get('end')}. '이번 주' = 이 기간, '지난주' = 그 직전 주)")
         for f in self.facts:
             if f.id[0] not in prefixes:
                 continue
@@ -101,6 +108,11 @@ class FactSheet:
                 lines.append(f"[{f.id}] {f.label}: 결측 (출처 {f.source})")
                 continue
             ctx = ", ".join(f"{k}={v}" for k, v in f.context.items())
-            new = " · 이번 주 신규" if f.released_this_week else ""
-            lines.append(f"[{f.id}] {f.label}: {f.value}{f.unit} (기준 {f.as_of}, {f.source}{new}){' {' + ctx + '}' if ctx else ''}")
+            rel = ""
+            if f.released_at:
+                rel = f", {'결정' if f.release_basis == '결정일' else '발표'} {f.released_at}"
+            elif f.kind == "macro" and f.release_basis:
+                rel = f", {f.release_basis}"
+            new = " · 이번 주 신규" if f.released_this_week else (" · 이번 주 이전 발표" if f.kind == "macro" else "")
+            lines.append(f"[{f.id}] {f.label}: {f.value}{f.unit} (기준 {f.as_of}{rel}, {f.source}{new}){' {' + ctx + '}' if ctx else ''}")
         return "\n".join(lines)

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .factsheet import FactSheet
-from .verify import SectionCheck, check_section
+from .verify import SectionCheck, apply_fallbacks, check_section
 
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 SECTION_PREFIXES = {"review": "T", "macro": "M", "sector": "S", "deep": "MDS", "risk": "MSDT"}
@@ -101,6 +101,7 @@ class WriteResult:
     checks: list[SectionCheck] = field(default_factory=list)
     critic_applied: int = 0
     log: list[str] = field(default_factory=list)
+    replaced: list[dict] = field(default_factory=list)  # 결정적 대체 문장 내역(verify.json에만 기록)
 
 
 def _prompt(name: str, **kw) -> str:
@@ -168,7 +169,13 @@ def _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res: WriteResu
         thesis = thesis2 or thesis
         chk = check_section(key, text, fs, cfg)
         if not chk.ok:
-            res.log.append(f"{key}: 재작성 후에도 검증 경고 {len(chk.issues)}건")
+            text, repl = apply_fallbacks(text, chk.issues, fs)
+            if repl:
+                res.replaced += [{"section": key, **r} for r in repl]
+                res.log.append(f"{key}: 재작성 후에도 남은 문장 {len(repl)}건 → Fact 기반 대체 문장")
+                chk = check_section(key, text, fs, cfg)
+            if not chk.ok:
+                res.log.append(f"{key}: 재작성 후에도 검증 경고 {len(chk.issues)}건")
     res.checks.append(chk)
     res.thesis += thesis
     return text

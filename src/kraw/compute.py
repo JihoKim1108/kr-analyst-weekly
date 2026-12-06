@@ -31,6 +31,7 @@ class Inputs:
     dart: SourceResult | None = None  # stock, period, revenue, op, ni, equity
     prev: FactSheet | None = None
     prev_thesis: list[dict] = field(default_factory=list)
+    calendar: list[dict] = field(default_factory=list)  # config/calendar.yaml events (발표 일정 포함)
 
 
 # ───────────────────────── 기본 계산 (단위 테스트 대상) ─────────────────────────
@@ -174,9 +175,52 @@ def _note(c: dict, agg: str) -> str:
     return " · ".join(x for x in (t, agg) if x)
 
 
+# ───────────────────────── 시점 판정 (RV-01) ─────────────────────────
+def week_range(d: date) -> tuple[date, date]:
+    """보고서 주간: data_date가 속한 주의 월요일 ~ 금요일(KST)."""
+    mon = d - pd.Timedelta(days=d.weekday())
+    mon = date(mon.year, mon.month, mon.day)
+    return mon, date.fromordinal(mon.toordinal() + 4)
+
+
+def in_week(released_at: str | None, d: date) -> bool:
+    if not released_at:
+        return False
+    mon, fri = week_range(d)
+    r = date.fromisoformat(released_at[:10])
+    return mon <= r <= min(fri, d) if r <= d else False
+
+
+def last_change_date(s: pd.Series, upto: pd.Timestamp) -> pd.Timestamp | None:
+    """값이 마지막으로 바뀐 날(정책금리: 금통위 결정일. ECOS 722Y001은 결정일에 새 값을 기록한다)."""
+    v = s.dropna()
+    v = v[v.index <= upto]
+    if len(v) < 2:
+        return None
+    ch = v[v.ne(v.shift())].index
+    return ch[-1] if len(ch) > 1 else None
+
+
+def calendar_release(cal: list[dict], fid: str, period: str) -> str | None:
+    """공식 발표 일정에서 (Fact ID, 관측 기간)의 발표일을 찾는다."""
+    for e in cal:
+        if fid in (e.get("related_anchor_ids") or []) and str(e.get("period", "")) == period:
+            return str(e["date_kst"])
+    return None
+
+
+def prev_week_value(s: pd.Series, mon: date) -> tuple[pd.Timestamp | None, float | None]:
+    """직전 회차가 없을 때의 주간 비교 기준: 직전 금요일(이하 마지막 관측) 값."""
+    fri = pd.Timestamp(mon) - pd.Timedelta(days=3)
+    p = s[s.index <= fri].dropna()
+    return (p.index[-1], float(p.iloc[-1])) if len(p) else (None, None)
+
+
 # ───────────────────────── Fact 생성 ─────────────────────────
 def macro_facts(fs: FactSheet, inp: Inputs, monthly: dict, daily: dict, err: dict) -> None:
     dd = pd.Timestamp(inp.data_date)
+    mon, fri = week_range(inp.data_date)
+    fs.extras["week_range"] = {"start": mon.isoformat(), "end": min(fri, inp.data_date).isoformat()}
     for c in inp.series_cfg["series"]:
         fid = c.get("fact")
         if not fid:
@@ -186,11 +230,17 @@ def macro_facts(fs: FactSheet, inp: Inputs, monthly: dict, daily: dict, err: dic
         if c["id"] in err or c["id"] not in monthly:
             fs.add(Fact(fid, label, None, c["unit"], None, src, "missing", context={"error": err.get(c["id"], "결측")}))
             continue
+        old = inp.prev.get(fid) if inp.prev else None
         if c["id"] in daily:
             s = daily[c["id"]].dropna()
             s = s[s.index <= dd]
-            v, prev = s.iloc[-1], s[s.index <= s.index[-1] - pd.Timedelta(days=7)]
-            pv = prev.iloc[-1] if len(prev) else None
+            v, obs = float(s.iloc[-1]), s.index[-1]
+            # 주간 비교 기준: 직전 회차 Fact 값, 없으면 직전 금요일 값
+            if old is not None and isinstance(old.value, (int, float)):
+                pv, pbasis = float(old.value), f"직전 회차({inp.prev.data_date})"
+            else:
+                pdt, pv = prev_week_value(s, mon)
+                pbasis = f"직전 금요일({pdt:%Y-%m-%d})" if pdt is not None else "없음"
             ctx = {"prev_week": pv}
             if c["unit"] == "%":
                 ctx["chg_bp"] = None if pv is None else round((v - pv) * 100, 0)
@@ -200,8 +250,18 @@ def macro_facts(fs: FactSheet, inp: Inputs, monthly: dict, daily: dict, err: dic
                 ctx["chg_pct"] = pct(v, pv)
             if c["id"] == "usd":
                 ctx["vol20"] = round(float(vol20(s).iloc[-1]), 1)
-            fs.add(Fact(fid, label, float(v), c["unit"], s.index[-1].strftime("%Y-%m-%d"), src, "macro",
-                        released_this_week=True, digits=c["digits"], context=ctx))
+            if c.get("release") == "decision":  # 정책금리: 값이 바뀐 날 = 결정일
+                ch = last_change_date(s, dd)
+                rel = ch.strftime("%Y-%m-%d") if ch is not None else None
+                basis = "결정일" if rel else "발표일 미상"
+                if rel:
+                    ctx["decided_on"] = rel
+            else:
+                rel, basis = obs.strftime("%Y-%m-%d"), "관측일(일별 시장 데이터)"
+            ctx["compare_basis"] = pbasis
+            fs.add(Fact(fid, label, v, c["unit"], obs.strftime("%Y-%m-%d"), src, "macro",
+                        released_this_week=in_week(rel, inp.data_date), digits=c["digits"], context=ctx,
+                        obs_date=obs.strftime("%Y-%m-%d"), released_at=rel, release_basis=basis))
             continue
         s = monthly[c["id"]].dropna()
         v, as_of = float(s.iloc[-1]), s.index[-1].strftime("%Y-%m")
@@ -209,9 +269,17 @@ def macro_facts(fs: FactSheet, inp: Inputs, monthly: dict, daily: dict, err: dic
         ctx = {"prev": float(s.iloc[-2]) if len(s) > 1 else None, "chg": float(s.iloc[-1] - s.iloc[-2]) if len(s) > 1 else None,
                "3m_avg": float(s.iloc[-3:].mean()), "1y_ago": float(ago.iloc[0]) if len(ago) else None,
                "pct_rank": pct_rank(s, v)}
-        old = inp.prev.get(fid) if inp.prev else None
-        fs.add(Fact(fid, label, v, c["unit"], as_of, src, "macro", released_this_week=bool(old and old.as_of != as_of),
-                    digits=c["digits"], context=ctx))
+        rel = calendar_release(inp.calendar, fid, as_of)
+        if rel:
+            basis, new = "공식 발표 일정", in_week(rel, inp.data_date)
+        elif old is not None and old.as_of != as_of:
+            basis, new = "직전 회차 이후 갱신", True
+        elif old is not None and old.as_of == as_of:
+            rel, basis, new = old.released_at, old.release_basis or "발표일 미상", in_week(old.released_at, inp.data_date)
+        else:
+            basis, new = "발표일 미상", False
+        fs.add(Fact(fid, label, v, c["unit"], as_of, src, "macro", released_this_week=new,
+                    digits=c["digits"], context=ctx, obs_date=as_of, released_at=rel, release_basis=basis))
 
 
 def _weekly(inp: Inputs) -> pd.DataFrame | None:

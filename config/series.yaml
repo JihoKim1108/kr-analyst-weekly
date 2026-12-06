@@ -22,7 +22,7 @@ start: "2016-01"
 
 series:
   # ── 금리·통화 ─────────────────────────────────────────
-  - {id: base, name: 기준금리, cat: 금리·통화, unit: "%", digits: 2, source: ecos, stat: 722Y001, cycle: D, items: ["0101000"], transform: level, agg: last, fact: M01,
+  - {id: base, name: 기준금리, cat: 금리·통화, unit: "%", digits: 2, source: ecos, stat: 722Y001, cycle: D, items: ["0101000"], transform: level, agg: last, fact: M01, release: decision,
      verified: true, how: "StatisticItemList 722Y001 → 0101000 한국은행 기준금리(D/M/Q)"}
   - {id: ktb3, name: 국고채 3년, cat: 금리·통화, unit: "%", digits: 2, source: ecos, stat: 817Y002, cycle: D, items: ["010200000"], transform: level, agg: mean, fact: M02,
      verified: true, how: "StatisticItemList 817Y002 → 010200000 국고채(3년), 20261203 값 3.766 확인"}

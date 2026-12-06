@@ -10,7 +10,7 @@ from pathlib import Path
 import markdown as mdlib
 from jinja2 import Environment, FileSystemLoader
 
-from . import charts
+from . import shell_dom, charts
 from .factsheet import Fact, FactSheet
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,6 +56,16 @@ def num(v: float | None, d: int = 1, unit: str = "", sign: bool = False) -> str:
     s = f"{abs(v):,.{d}f}"
     zero = float(s.replace(",", "")) == 0
     return ("−" if v < 0 and not zero else ("+" if sign and v > 0 and not zero else "")) + s + unit
+
+
+def ida(word: str) -> str:
+    """서술격 조사: 받침이 있으면 '이다', 없으면 '다'(숫자는 읽는 소리 기준)."""
+    ch = word.rstrip()[-1:] if word.strip() else ""
+    if "가" <= ch <= "힣":
+        return "이다" if (ord(ch) - 0xAC00) % 28 else "다"
+    if ch.isdigit():
+        return "이다" if ch in "013678" else "다"
+    return "다"
 
 
 def chg_cls(v: float | None) -> str:
@@ -171,8 +181,9 @@ def deep_charts(name: str, ex: dict, fs: FactSheet) -> list[str]:
     d7 = fs.get("D07")
     if op and op.get("values") and d7 is not None and d7.kind != "missing":
         pr = d7.context.get("pct_rank")
-        title = (f"{name} 섹터 영업이익률은 {d7.as_of} {fmt(d7)}로 {op['labels'][0][:4]}년 이후 백분위 "
-                 f"{num(pr * 100 if pr is not None else None, 0)}다")
+        rank = ("최고치다" if pr is not None and pr >= 1 else
+                f"백분위 {num(pr * 100 if pr is not None else None, 0)}{ida(num(pr * 100 if pr is not None else None, 0))}")
+        title = f"{name} 섹터 영업이익률은 {d7.as_of} {fmt(d7)}로 {op['labels'][0][:4]}년 이후 {rank}"
         out.append(charts.line_chart(
             "chart-opm", title, "단위 %, 분기 · 회색 점선 = 전체 기간 중앙값",
             f"자료: DART 분기 재무(연결 우선) 합산, 코드 계산, 기준 {d7.as_of}",
@@ -207,7 +218,7 @@ def flows_vm(fs: FactSheet) -> dict:
         r, f1 = fl["F01"], fs.get("F01")
         s12 = f1.context.get("sum_12m")
         title = (f"외국인은 {f1.as_of}에 {num(abs(f1.value), 1, '조원')} {f1.context.get('direction')}했고, "
-                 f"12개월 누적은 {num(s12, 1, '조원', sign=True)}다")
+                 f"12개월 누적은 {num(s12, 1, '조원', sign=True)}{ida(num(s12, 1, '조원', sign=True))}")
         chart = charts.bar_chart("chart-flows", title, "단위 조원, 월간 순매수(빨강 = 순매수, 파랑 = 순매도), 최근 12개월",
                                  f"자료: 한국거래소(ECOS 901Y055 재수록) 가공, 기준 {f1.as_of}", "외국인 순매수", "조원", 1,
                                  list(zip(r["labels"], r["values"])))
@@ -273,6 +284,27 @@ def partial(name: str, **kw: str) -> str:
     if "{{" in s:
         raise ValueError(f"unfilled template token in {name}")
     return s
+
+
+# 본문 숫자 정리(LLM 서술 포함): 하이픈 마이너스 → U+2212, 소수점 있는 4자리 이상 금액 → 천 단위 쉼표.
+_MINUS_RE = re.compile(r"(?<![\w\-\u2212./:])-(?=\d)")
+_THOUSANDS_RE = re.compile(r"(?<![\d.,])(\d{4,})(\.\d+)(?=\s*(?:원|조|억|만|달러|엔|위안|bp|%|배|p))")
+
+
+def tidy_text(page: str) -> str:
+    out, skip = [], False
+    for part in re.split(r"(<[^>]+>)", page):
+        if part.startswith("<"):
+            m = re.match(r"</?([a-zA-Z0-9]+)", part)
+            if m and m.group(1).lower() in ("script", "style"):
+                skip = not part.startswith("</")
+            out.append(part)
+        elif skip:
+            out.append(part)
+        else:
+            part = _MINUS_RE.sub("\u2212", part)
+            out.append(_THOUSANDS_RE.sub(lambda m: f"{int(m.group(1)):,}{m.group(2)}", part))
+    return "".join(out)
 
 
 def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[dict], latest: bool,
@@ -346,7 +378,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
     gen = (f"<p>데이터 기준 {html.escape(fs.data_date)} · 생성 {html.escape(meta['generated'])} · 작성 {html.escape(meta['writer'])} · "
            f"비평 {html.escape(meta['critic'])}</p><p>검증(코드): 숫자 대조 {vr['numbers_ok']}/{vr['numbers_checked']} · "
            f"시점 대조 · 문체 검사 · 재작성 후에도 남은 문장은 Fact 기반 문장으로 대체</p>")
-    return _env().get_template("report.html.j2").render(
+    return tidy_text(_env().get_template("report.html.j2").render(
         fs=fs, meta=meta, summ=summ, key_points=key_points, concl_html=concl_html, kpis=kpis(fs), review=review,
         review_html=review_html, macro=macro, macro_head=macro_head, macro_html=macro_html, flows=flows,
         sector_head=sector_head, sector_html=sector_html, heat=heat, deeps=deeps, cal_rows=cal_rows, cal=cal,
@@ -357,7 +389,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
         ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"'),
         ru_footer=partial("site-footer.html", SOURCES=sources, DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED=gen),
         order_ids=ORDER_IDS,
-    )
+    ))
 
 
 def latest_json(week_dir: Path) -> dict:
@@ -430,8 +462,20 @@ def check_page(page: str) -> list[str]:
     body = re.sub(r'<span class="ru-fn-pop".*?</span></span></span>|<ol class="ru-fn-list".*?</ol>|<script.*?</script>', "", page, flags=re.S)
     if re.search(r"\[[MSDTFE]\d{2}\]", body) or re.search(r"(?:[MSDTFE]\d{2}\s*){2,}", re.sub(r"<[^>]+>", " ", body)):
         problems.append("raw evidence IDs in body text")
-    if re.search(r"<p>(?:(?!</p>).)*?<(?:ol|ul|li|div|table)\b", page, flags=re.S):
+    if re.search(r"<p\b[^>]*>(?:(?!</p>).)*?<(?:ol|ul|li|div|table|section|h[1-6])\b", page, flags=re.S):
         problems.append("block element inside a paragraph (parser would split it)")
     if "미검증" in page:
         problems.append("unverified mark on page")
+    vis = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style)\b.*?</\1>|<div class=\"ru-sr\">.*?</div>", " ", page, flags=re.S)))
+    if re.search(r"(?<![\w\-])-\d", vis):
+        problems.append("ASCII hyphen used as minus sign in visible text")
+    if shell_dom.skeleton(page) != shell_skeleton():
+        problems.append("site header/footer structure differs from the shared research-ui partials (RV-16)")
     return problems
+
+
+def shell_skeleton() -> list:
+    """Header/footer skeleton of the vendored partials (identical to the hub's by hash check)."""
+    return shell_dom.skeleton(shell_dom.fill_partials(partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=""),
+                                                      partial("site-footer.html", SOURCES="<p>x</p>",
+                                                              DISCLAIMER="<p>x</p>", GENERATED="<p>x</p>")))

@@ -35,7 +35,7 @@
 <header class="ru-report-head" id="report-head">
   <p class="ru-eyebrow">한국 · 주간 전략 · {{ fs.week }}</p>
   <h1 class="ru-title">{{ summ.title }}</h1>
-  {% if concl_html %}<p class="ru-lede">결론: {{ concl_html|safe }}</p>{% endif %}
+  {% if concl_html %}<div class="ru-lede">결론: {{ concl_html|safe }}</div>{% endif %}
   <div class="ru-meta"><span>데이터 기준 {{ fs.data_date }}</span><span>생성 {{ meta.generated }}</span>{% if correction %}<span class="ru-pill" data-state="warn">정정 {{ correction.at }}</span>{% endif %}{% if not latest %}<a href="{{ base }}index.html">최신 보고서</a>{% endif %}</div>
   <div class="ru-actions">
     <button type="button" class="ru-btn" data-copy-target="summary-md">요약 복사</button>
@@ -106,8 +106,8 @@
 
 <section class="ru-section kr-sec" id="sec-calendar">
   <h2 class="ru-h2">다음 주 일정</h2>
-  <p class="ru-section-lead">공식 일정표(한국은행 금융통화위원회, 국가데이터처 보도계획, 미국 연준·BLS)에서 코드가 데이터 기준일 다음 날부터 7일 안의 일정을 고릅니다. 시장 예상치는 싣지 않습니다.</p>
-  {% if cal_rows %}<div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>일시(KST)</th><th>이벤트</th><th>구분</th><th>관련 지표 직전 값</th><th>출처</th></tr></thead><tbody>
+  <p class="ru-section-lead">공식 일정표(한국은행 금융통화위원회, 국가데이터처 보도계획, 미국 연준·BLS)에서 코드가 데이터 기준일 다음 날부터 7일 안의 일정을 고릅니다. 시장 예상치는 싣지 않습니다. 공식 일정표에 발표 시각이 없는 미국 일정(FOMC 결정문 등)은 한국 날짜를 단정할 수 없어 미국 동부 날짜로 적습니다.</p>
+  {% if cal_rows %}<div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>일시(한국 시각)</th><th>이벤트</th><th>구분</th><th>관련 지표 직전 값</th><th>출처</th></tr></thead><tbody>
   {% for e in cal_rows %}<tr><td class="kr-when">{{ e.when }}</td><td data-label="이벤트">{{ e.event }}{% if e.note %}<br><span class="ru-small ru-muted">{{ e.note }}</span>{% endif %}</td><td data-label="구분">{{ e.scope }}</td><td data-label="직전 값">{{ e.prior }}</td><td data-label="출처"><a href="{{ e.src }}" rel="noopener">공식 일정</a></td></tr>
   {% endfor %}</tbody></table></div>
   {% else %}<p class="ru-muted">다음 7일 안에 일정 파일에 있는 공식 발표가 없습니다.</p>{% endif %}

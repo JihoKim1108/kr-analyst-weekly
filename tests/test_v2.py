@@ -8,7 +8,7 @@ import pytest
 from kraw import calendar as kcal
 from kraw import compute, verify
 from kraw.factsheet import Fact, FactSheet
-from kraw.render import Footnotes, check_page
+from kraw.render import Footnotes, check_page, partial
 from kraw.schemas import SourceResult
 
 CAL = {"events": [
@@ -151,12 +151,18 @@ def test_footnotes_group_consecutive_ids_one_marker():
     assert "[M08]" not in h and "M08M09" not in h
     assert h.count('<ol class="ru-fn-list"') == 1 and h.count("<li>") == 2      # 문단 끝 목록은 중복 없이
     assert h.startswith("<p>") and "다음 문장이다" in h.split("</p>")[0]          # 문단이 쪼개지지 않음
-    page = ('<header id="site-header"></header><header id="report-head"></header>' + "".join(
+    head = partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"')
+    foot = partial("site-footer.html", SOURCES="<p>ECOS</p>", DISCLAIMER="<p>면책</p>", GENERATED="<p>생성</p>")
+    page = (head + '<header id="report-head"></header>' + "".join(
         f'<section id="{i}"></section>' for i in ("sec-review", "sec-macro", "sec-flows", "sec-sector", "sec-deep",
                                                   "sec-calendar", "sec-risk", "sec-limits", "sec-archive"))
-            + h + '<footer id="site-footer"></footer>')
+            + h + foot)
     assert check_page(page) == []
     assert "raw evidence IDs in body text" in check_page(page.replace("올랐다", "올랐다 [M08]"))
+    lede = page.replace("</footer>", '</footer><p class="ru-lede">결론<ol class="ru-fn-list"><li>x</li></ol></p>')
+    assert "block element inside a paragraph (parser would split it)" in check_page(lede)
+    bad_shell = page.replace('class="ru-brand"', 'class="ru-brand-x"')
+    assert any("RV-16" in p for p in check_page(bad_shell))
 
 
 def test_calendar_dates_in_event_facts_are_allowed():
@@ -164,3 +170,12 @@ def test_calendar_dates_in_event_facts_are_allowed():
                   "2026-12-09", "미국", "calendar"))
     assert verify.timing_issues("12월 8일부터 회의가 열린다[E01].", fs) == []
     assert verify.timing_issues("12월 15일에 회의가 열린다[E01].", fs)
+
+
+def test_tidy_text_and_minus_check():
+    from kraw.render import tidy_text
+    out = tidy_text("<p>원/달러는 1321.0원, 수익률 -26.2%, 2026-12-04, 10Y-3Y</p><script>x=-1</script>")
+    assert "1,321.0원" in out and "−26.2%" in out and "2026-12-04" in out and "10Y-3Y" in out and "x=-1" in out
+    head = partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR="")
+    foot = partial("site-footer.html", SOURCES="<p>a</p>", DISCLAIMER="<p>b</p>", GENERATED="<p>c</p>")
+    assert "ASCII hyphen used as minus sign in visible text" in check_page(head + "<p>수익률 -26.2%</p>" + foot)

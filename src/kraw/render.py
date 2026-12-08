@@ -258,7 +258,8 @@ def heat_rows(fs: FactSheet) -> list[dict]:
             e = None if is_b else ex(r, k)
             cells.append({"v": num(r.get(k), 1, "%", sign=True), "lab": lab,
                           "ex": None if is_b else num(e, 1, "%p", sign=True),
-                          "lvl": "bench" if is_b else heat_level(e, HEAT_STEPS[k])})
+                          "lvl": "bench" if is_b else heat_level(e, HEAT_STEPS[k]),
+                          "rlvl": heat_level(r.get(k), HEAT_STEPS[k])})   # 기간 수익률 보기의 칸 색
         z = r.get("z")
         zl = "flat" if z is None else heat_level(z, (1.0, 2.0))
         out.append({"name": r["name"], "fid": r["fid"], "cells": cells, "z": num(z, 1, sign=True), "zlvl": zl,
@@ -485,6 +486,7 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
     (site / "static").mkdir(exist_ok=True)
     shutil.copy(ROOT / "templates/site.css", site / "static/site.css")
     shutil.copy(ROOT / "templates/chart-tip.js", site / "static/chart-tip.js")
+    shutil.copy(ROOT / "templates/heat-toggle.js", site / "static/heat-toggle.js")
     (site / ".nojekyll").write_text("", encoding="utf-8")
 
 

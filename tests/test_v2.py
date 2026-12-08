@@ -205,6 +205,8 @@ def test_heatmap_rows_excess_levels_and_order():
     assert (b[0]["lvl"], b[0]["ex"]) == ("up3", "+7.0%p") and b[1]["lvl"] == "dn2"
     assert rows[2]["cells"][2]["lvl"] == "up3" and rows[2]["cells"][3]["lvl"] == "flat"
     assert rows[0]["cells"][0]["lvl"] == "bench" and rows[0]["cells"][0]["ex"] is None
+    # 기간 수익률 보기: 코스피 행도 자기 수익률로 색을 갖는다
+    assert rows[0]["cells"][0]["rlvl"] == "up1" and b[0]["rlvl"] == "up3" and b[2]["rlvl"] == "flat"
     assert heat_level(0.5, (3, 6)) == "up1" and heat_level(-0.04, (3, 6)) == "flat"
     assert heat_level(-0.1, (3, 6)) == "dn1" and heat_level(-3.0, (3, 6)) == "dn2"
 

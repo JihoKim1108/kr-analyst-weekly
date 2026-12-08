@@ -205,7 +205,8 @@ def test_heatmap_rows_excess_levels_and_order():
     assert (b[0]["lvl"], b[0]["ex"]) == ("up3", "+7.0%p") and b[1]["lvl"] == "dn2"
     assert rows[2]["cells"][2]["lvl"] == "up3" and rows[2]["cells"][3]["lvl"] == "flat"
     assert rows[0]["cells"][0]["lvl"] == "bench" and rows[0]["cells"][0]["ex"] is None
-    assert heat_level(0.5, (1, 3, 6)) == "flat" and heat_level(-3.0, (1, 3, 6)) == "dn2"
+    assert heat_level(0.5, (3, 6)) == "up1" and heat_level(-0.04, (3, 6)) == "flat"
+    assert heat_level(-0.1, (3, 6)) == "dn1" and heat_level(-3.0, (3, 6)) == "dn2"
 
 
 def test_chart_tooltips_carry_formatted_values():

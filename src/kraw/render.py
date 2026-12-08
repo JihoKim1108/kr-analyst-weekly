@@ -225,16 +225,17 @@ def flows_vm(fs: FactSheet) -> dict:
     return {"rows": rows, "chart": chart, "has": any(not r["missing"] for r in rows)}
 
 
-HEAT_STEPS = {"1w": (1, 3, 6), "1m": (2, 6, 12), "3m": (4, 10, 20), "ytd": (8, 20, 40)}   # 초과수익 %p 단계
+HEAT_STEPS = {"1w": (3, 6), "1m": (6, 12), "3m": (10, 20), "ytd": (20, 40)}   # 2·3단계로 올라가는 초과수익 %p
 HEAT_COLS = (("1w", "1주"), ("1m", "1개월"), ("3m", "3개월"), ("ytd", "연초 이후"))
 
 
-def heat_level(excess: float | None, steps: tuple[float, float, float]) -> str:
-    """코스피 대비 초과수익 → 히트맵 칸 단계(up1~3 빨강 앞섬, dn1~3 파랑 뒤짐, flat)."""
+def heat_level(excess: float | None, steps: tuple[float, float]) -> str:
+    """코스피 대비 초과수익 → 히트맵 칸 단계(up1~3 빨강 앞섬, dn1~3 파랑 뒤짐).
+    표시값(소수 1자리)이 0인 칸만 flat이고, 0이 아니면 최소 1단계 색을 칠한다."""
     if excess is None or round(excess, 1) == 0:
         return "flat"
-    lvl = 1 + sum(abs(excess) >= t for t in steps[1:]) if abs(excess) >= steps[0] else 0
-    return "flat" if lvl == 0 else ("up" if excess > 0 else "dn") + str(lvl)
+    lvl = 1 + sum(abs(excess) >= t for t in steps)
+    return ("up" if excess > 0 else "dn") + str(lvl)
 
 
 def heat_rows(fs: FactSheet) -> list[dict]:
@@ -259,7 +260,7 @@ def heat_rows(fs: FactSheet) -> list[dict]:
                           "ex": None if is_b else num(e, 1, "%p", sign=True),
                           "lvl": "bench" if is_b else heat_level(e, HEAT_STEPS[k])})
         z = r.get("z")
-        zl = "flat" if z is None else heat_level(z, (0.5, 1.0, 2.0))
+        zl = "flat" if z is None else heat_level(z, (1.0, 2.0))
         out.append({"name": r["name"], "fid": r["fid"], "cells": cells, "z": num(z, 1, sign=True), "zlvl": zl,
                     "bench": is_b})
     return out

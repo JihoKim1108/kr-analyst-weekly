@@ -46,6 +46,6 @@ def skeleton(html: str) -> list[tuple[int, str, tuple]]:
 
 
 def fill_partials(header: str, footer: str) -> str:
-    for tok in ("{{CUR_HOME}}", "{{CUR_US}}", "{{CUR_KR}}", "{{SOURCES}}", "{{DISCLAIMER}}", "{{GENERATED}}"):
+    for tok in ("{{CUR_HOME}}", "{{CUR_US}}", "{{CUR_KR}}", "{{CUR_APT}}", "{{SOURCES}}", "{{DISCLAIMER}}", "{{GENERATED}}"):
         header, footer = header.replace(tok, ""), footer.replace(tok, "<p>x</p>")
     return header + footer

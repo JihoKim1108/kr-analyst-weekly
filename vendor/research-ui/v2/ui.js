@@ -1,28 +1,30 @@
-/* research-ui v1 — ui.js
+/* research-ui v2 — ui.js
    Load in <head> without defer: the theme is applied before first paint, the rest runs on
    DOMContentLoaded. Everything degrades: without JS the page is fully readable (dark theme,
-   open table of contents, footnote lists at paragraph ends, plain links). */
+   open table of contents, footnote lists at paragraph ends, plain links). The theme follows the OS
+   unless the reader picks light or dark. */
 (function () {
   "use strict";
   var root = document.documentElement;
   var KEY = "ru-theme";
-  var ORDER = ["dark", "light", "system"];
-  var LABEL = { dark: "다크", light: "라이트", system: "시스템" };
+  var ORDER = ["system", "light", "dark"];
+  var LABEL = { dark: "다크", light: "라이트", system: "자동" };
 
   function store(k, v) { try { if (v === undefined) return window.localStorage.getItem(k); window.localStorage.setItem(k, v); } catch (e) { return null; } return null; }
 
   // ── theme (before paint) ───────────────────────────────
   var saved = store(KEY);
   if (ORDER.indexOf(saved) >= 0) root.setAttribute("data-theme", saved);
-  else if (!root.getAttribute("data-theme")) root.setAttribute("data-theme", "dark");
+  else if (ORDER.indexOf(root.getAttribute("data-theme")) < 0) root.setAttribute("data-theme", "system");
   root.classList.add("js");
 
   function syncThemeButtons() {
     var t = root.getAttribute("data-theme");
     var btns = document.querySelectorAll("[data-theme-toggle]");
     for (var i = 0; i < btns.length; i++) {
-      btns[i].textContent = LABEL[t] || t;
-      btns[i].setAttribute("aria-label", "테마 전환 (현재 " + (LABEL[t] || t) + ", 누르면 " + LABEL[ORDER[(ORDER.indexOf(t) + 1) % 3]] + ")");
+      var lab = btns[i].querySelector(".ru-theme-label");
+      if (lab) lab.textContent = LABEL[t] || t; else btns[i].textContent = LABEL[t] || t;
+      btns[i].setAttribute("aria-label", "화면 테마 바꾸기 (지금 " + (LABEL[t] || t) + ", 누르면 " + LABEL[ORDER[(ORDER.indexOf(t) + 1) % 3]] + ")");
     }
   }
   function cycleTheme() {
@@ -109,6 +111,61 @@
     Object.keys(byId).forEach(function (id) { var el = document.getElementById(id); if (el) io.observe(el); });
   }
 
+  // ── in-page section nav: highlight the section in view ─
+  function initSubnav() {
+    var nav = document.querySelector(".ru-subnav");
+    if (!nav || !("IntersectionObserver" in window)) return;
+    var links = nav.querySelectorAll("a[href^='#']");
+    var byId = {};
+    for (var i = 0; i < links.length; i++) byId[links[i].getAttribute("href").slice(1)] = links[i];
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var a = byId[en.target.id];
+        if (!a) return;
+        for (var j = 0; j < links.length; j++) links[j].removeAttribute("aria-current");
+        a.setAttribute("aria-current", "true");
+        var list = a.closest("ol");
+        if (list && list.scrollWidth > list.clientWidth) list.scrollLeft = a.offsetLeft - list.clientWidth / 2 + a.offsetWidth / 2;
+      });
+    }, { rootMargin: "-30% 0px -60% 0px" });
+    Object.keys(byId).forEach(function (id) { var el = document.getElementById(id); if (el) io.observe(el); });
+  }
+
+  // ── header: hairline once the page scrolls ─────────────
+  function initHeader() {
+    var hd = document.querySelector(".ru-site");
+    if (!hd) return;
+    function on() { if (window.scrollY > 4) hd.setAttribute("data-scrolled", ""); else hd.removeAttribute("data-scrolled"); }
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+  }
+
+  // ── long tables: show the first n rows and a "show all" button ─
+  function moreRows(table, n, label) {
+    if (!table || !table.tBodies.length) return;
+    var rows = table.tBodies[0].rows;
+    if (rows.length <= n + 2) return;
+    for (var i = n; i < rows.length; i++) rows[i].setAttribute("data-more-hidden", "");
+    var wrap = table.closest(".ru-table-wrap") || table;
+    var box = document.createElement("div");
+    box.className = "ru-more";
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "ru-btn";
+    var all = (label || "전체 보기") + " (" + rows.length + ")";
+    btn.textContent = all;
+    btn.setAttribute("aria-expanded", "false");
+    btn.addEventListener("click", function () {
+      var open = btn.getAttribute("aria-expanded") === "true";
+      for (var k = n; k < rows.length; k++) { if (open) rows[k].setAttribute("data-more-hidden", ""); else rows[k].removeAttribute("data-more-hidden"); }
+      btn.setAttribute("aria-expanded", open ? "false" : "true");
+      btn.textContent = open ? all : "접기";
+      if (open) wrap.scrollIntoView({ block: "nearest" });
+    });
+    box.appendChild(btn);
+    wrap.parentNode.insertBefore(box, wrap.nextSibling);
+  }
+
   // ── copy summary & share link ──────────────────────────
   function status(btn, msg) {
     var s = document.getElementById(btn.getAttribute("data-status") || "") || btn.parentNode.querySelector(".ru-status");
@@ -191,7 +248,9 @@
     initToc();
     initActions();
     initLatest();
+    initSubnav();
+    initHeader();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
-  window.ResearchUI = { cycleTheme: cycleTheme, closePop: closePop };
+  window.ResearchUI = { cycleTheme: cycleTheme, closePop: closePop, moreRows: moreRows };
 })();

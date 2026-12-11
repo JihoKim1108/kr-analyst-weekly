@@ -1,4 +1,4 @@
-/* kr-analyst-weekly — 한국 리포트 전용 구성요소. research-ui v1 토큰만 쓴다(자체 색 없음). */
+/* kr-analyst-weekly — 한국 리포트 전용 구성요소. research-ui v2 토큰만 쓴다(자체 색 없음). */
 :root { --acc: var(--ru-chart-1); --b: var(--ru-chart-2); --rule: var(--ru-grid); --mute: var(--ru-text-2);
   --ink: var(--ru-text); --bg: var(--ru-bg); --soft: var(--ru-surface-2); }
 .kr-sec { scroll-margin-top: calc(var(--ru-header-h) + 12px); }
@@ -81,3 +81,9 @@ svg .tip-line { stroke: var(--ru-text-2); stroke-width: 1; stroke-dasharray: 3 3
 .ru-tip strong { display: block; margin-bottom: 2px; font-size: var(--ru-fs-14); }
 .ru-tip-row { display: flex; justify-content: space-between; gap: 12px; }
 .ru-tip-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* research-ui v2: the same page head and section band as the hub's /apt/ page */
+.kr-badge { color: var(--ru-c-kr); background: var(--ru-c-kr-bg); border-color: color-mix(in srgb, var(--ru-c-kr) 25%, transparent); }
+.kr-eyebrow-date { color: var(--ru-text-2); font-weight: 500; }
+.ru-subnav { margin-top: var(--ru-s2); }
+.ru-subnav + .ru-section { border-top: 0; }

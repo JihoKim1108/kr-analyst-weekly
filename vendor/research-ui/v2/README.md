@@ -1,14 +1,16 @@
-# research-ui v1
+# research-ui v2
 
-세 페이지(허브·미국·한국)가 함께 쓰는 디자인 시스템의 **원본**. 미국·한국 리포는 이 폴더를 그대로 복사해(`vendor/research-ui/v1/`) 빌드 시 `site/vendor/research-ui/v1/`로 내보낸다. 파일을 고치면 `manifest.json`을 다시 만들고(`python3 scripts/build_manifest.py`), 두 리포에 복사한 뒤 각 리포의 `scripts/check_ui_sync.py`로 해시를 확인한다.
+허브 홈과 `/apt/`가 쓰는 디자인 시스템. v1과 클래스·토큰 이름이 같아 그대로 바꿔 끼울 수 있다. 미국·한국 리포는 아직 v1을 복사해 쓰므로 `v1/`은 그대로 둔다. 두 리포를 옮길 때는 이 폴더를 `vendor/research-ui/v2/`로 복사하고 각 리포의 `check_ui_sync.py` 경로를 v2로 바꾼다. 파일을 고치면 `python3 scripts/build_manifest.py v2`로 해시를 다시 만든다.
+
+v1에서 바뀐 점: 라이트 기본(시스템 설정 따름), 테마 순서 자동→라이트→다크, 반투명 고정 헤더와 브랜드 마크, 부동산 메뉴(`{{CUR_APT}}`), 히어로·통계 띠(`.ru-hero`, `.ru-stats`), 허브 카드(`.ru-hub-card`), 페이지 안 목차 띠(`.ru-subnav`), 긴 표 접기(`ResearchUI.moreRows`), 둥근 카드·표·버튼.
 
 | 파일 | 내용 |
 |---|---|
-| `tokens.css` | 색·서체·간격 토큰. 다크 기본, `data-theme="light"`, `data-theme="system"`(prefers-color-scheme) |
-| `base.css` | 리셋, 타입 스케일(12/14/16/18/22/28/36), 레이아웃(산문 720px, 대시보드 1120px) |
+| `tokens.css` | 색·서체·간격 토큰. `data-theme="system"`(prefers-color-scheme, 기본)·`light`·`dark` |
+| `base.css` | 리셋, 타입 스케일(12/14/16/18/22/28/36), 레이아웃(산문 720px, 대시보드 1160px) |
 | `components.css` | 사이트 헤더, 리포트 헤더, KPI 띠, 핵심 요약, 섹션·목차, 표, 칩·태그, 각주 팝오버, 접이식 상세, 정정·데이터 한계 알림, 점수 띠, 최신 회차 카드, 푸터 |
 | `charts.css` | 정적 SVG 차트 규칙 |
-| `ui.js` | 테마 전환(다크→라이트→시스템, localStorage try/catch), 목차, 각주 팝오버, 요약 복사, 링크 공유, 최신 회차 카드 |
+| `ui.js` | 테마 전환(자동→라이트→다크, localStorage try/catch), 목차·목차 띠, 헤더 스크롤 표시, 긴 표 접기, 각주 팝오버, 요약 복사, 링크 공유, 최신 회차 카드 |
 | `partials/` | 공통 `<head>` 자산, 사이트 헤더, 푸터 마크업(자리표시자 `{{...}}`) |
 | `fonts/` | Pretendard 1.3.9(npm `pretendard`) woff2 subset 400·600·700, OFL 라이선스 |
 | `manifest.json` | 파일별 sha256 |

@@ -1,0 +1,21 @@
+{
+ "name": "research-ui",
+ "version": "v2",
+ "files": {
+  "README.md": "9aedadad806724f5e69d99922f2a3d5a7627d73adc748e768cb469a31f0e8ab6",
+  "base.css": "2c8b43a28ba6c563446b3c95e2acf312cf4cbc3f363cacfefc47d7133e1976d4",
+  "charts.css": "56d888e6c33e157b65a4f24890610e6a24bfed1c5a1eca14788ec05569791a1a",
+  "components.css": "d05ef2876561f485ef50eb42dad2159ed5abd29789f55b6ad2ab353123a67b8f",
+  "favicon.svg": "0b1ff4676ace66f3ac50bc0e6e0a92bd73bb3b79d310c146cfe12fb72f92bac0",
+  "fonts/LICENSE-Pretendard.txt": "b04538c9abec39a3db75108cf0af0fd9c77032fe8aa2cf38345b4d250e98e38e",
+  "fonts/Pretendard-Bold.subset.woff2": "78eb71c33101ee7d4f8d1b777d193a12d00f8a296e712a8c417cf27abe946397",
+  "fonts/Pretendard-Regular.subset.woff2": "01dd73155fdfab7ce9b25224523e85a96927e21aef97f21957d41f1bfa7e3878",
+  "fonts/Pretendard-SemiBold.subset.woff2": "4247dc5e260b92640c2cbd0e75091154647b71e1d5884116655e2903468c54cc",
+  "partials/head.html": "0f652b35ac2e3a8acdb6af33cd1df5822bc05d502168081b8479765e52741bac",
+  "partials/site-footer.html": "08aea6e1b708462e3a65fe886946a37f9040df972ab18f130997239ef9c5364f",
+  "partials/site-header.html": "d9b60facabb22a9872dc9423fd75e01b95e6fe7933377169cef346d2f6eb8553",
+  "tokens.css": "432fb02a1f646863749eea0e3c2a074e1725df61cd08dd94dfcf7224c574dc8f",
+  "ui.js": "ed0ec3c840adf6718199f7a4f5a32348df72f0bb9ee942eeb79eb108c2ecaa75"
+ },
+ "css_hash": "80bbc32e27cbd7fe"
+}

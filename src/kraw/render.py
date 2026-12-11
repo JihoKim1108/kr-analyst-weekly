@@ -1,4 +1,4 @@
-"""Jinja2 → 정적 HTML(research-ui v1 공통 디자인 시스템, RV-15·16). 사이트에는 가공된 분석 결과만 게시한다(KRX 원시값 없음)."""
+"""Jinja2 → 정적 HTML(research-ui v2 공통 디자인 시스템, RV-15·16). 사이트에는 가공된 분석 결과만 게시한다(KRX 원시값 없음)."""
 from __future__ import annotations
 
 import html
@@ -14,7 +14,7 @@ from . import shell_dom, charts
 from .factsheet import Fact, FactSheet
 
 ROOT = Path(__file__).resolve().parents[2]
-UI_REL = "vendor/research-ui/v1/"
+UI_REL = "vendor/research-ui/v2/"
 SITE_URL = "https://jihokim1108.github.io/kr-analyst-weekly/"
 SECTION_TITLES = {"review": "지난주 판단 점검", "macro": "매크로", "sector": "섹터 로테이션", "risk": "다음 주 체크리스트"}
 ID_GROUP_RE = re.compile(r"(?:\s*\[(?:[MSDTFE]\d{2})\])+")
@@ -95,7 +95,7 @@ class Footnotes:
     def marker(self, ids: list[str]) -> str:
         self.n += 1
         pid = f"fn-{self.n}"
-        # 팝오버는 문단 안에 들어가므로 블록 요소(ol·li) 대신 span만 쓴다(research-ui v1 README)
+        # 팝오버는 문단 안에 들어가므로 블록 요소(ol·li) 대신 span만 쓴다(research-ui v2 README)
         items = "".join(f'<span class="ru-fn-item">{self.text(i)}</span>' for i in ids)
         return (f'<span class="ru-fn"><button type="button" class="ru-fn-btn" aria-expanded="false" aria-controls="{pid}" '
                 f'aria-label="근거 {len(ids)}개">[{self.n}]</button><span class="ru-fn-pop" id="{pid}" role="tooltip" hidden>'
@@ -312,7 +312,7 @@ def _env() -> Environment:
 
 
 def partial(name: str, **kw: str) -> str:
-    s = (ROOT / "vendor/research-ui/v1/partials" / name).read_text(encoding="utf-8").rstrip("\n")
+    s = (ROOT / "vendor/research-ui/v2/partials" / name).read_text(encoding="utf-8").rstrip("\n")
     for k, v in kw.items():
         s = s.replace("{{" + k + "}}", v)
     if "{{" in s:
@@ -425,7 +425,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
         explorer=json.dumps(explorer, ensure_ascii=False) if explorer else None, cfg=cfg, archive=archive, latest=latest,
         base=base, page_url=page_url, summary_text=summary_text, correction=meta.get("correction"), superseded=superseded,
         ru_head=partial("head.html", ASSET=base + UI_REL),
-        ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"'),
+        ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"', CUR_APT=""),
         ru_footer=partial("site-footer.html", SOURCES=sources, DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED=gen),
         order_ids=ORDER_IDS,
     ))
@@ -482,7 +482,7 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
     dst = site / UI_REL
     if dst.exists():
         shutil.rmtree(dst)
-    shutil.copytree(ROOT / "vendor/research-ui/v1", dst, ignore=shutil.ignore_patterns("README.md", "partials"))
+    shutil.copytree(ROOT / "vendor/research-ui/v2", dst, ignore=shutil.ignore_patterns("README.md", "partials"))
     (site / "static").mkdir(exist_ok=True)
     shutil.copy(ROOT / "templates/site.css", site / "static/site.css")
     shutil.copy(ROOT / "templates/chart-tip.js", site / "static/chart-tip.js")
@@ -534,6 +534,6 @@ def style_page_problems(page: str) -> list[str]:
 
 def shell_skeleton() -> list:
     """Header/footer skeleton of the vendored partials (identical to the hub's by hash check)."""
-    return shell_dom.skeleton(shell_dom.fill_partials(partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=""),
+    return shell_dom.skeleton(shell_dom.fill_partials(partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR="", CUR_APT=""),
                                                       partial("site-footer.html", SOURCES="<p>x</p>",
                                                               DISCLAIMER="<p>x</p>", GENERATED="<p>x</p>")))

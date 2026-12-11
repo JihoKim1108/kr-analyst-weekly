@@ -1,10 +1,10 @@
-/* research-ui v1 — charts.css
+/* research-ui v2 — charts.css
    Rules followed by each project's SVG generator:
    static inline SVG · at most 2 series + 1 grey baseline · direct end-point labels instead of a legend ·
    3–4 horizontal grid lines · title = message sentence, subtitle = unit & period ·
    "자료: …, 기준일 …" line below · <title>/<desc> for screen readers + a visually hidden data table. */
 .ru-chart { margin: 0; background: var(--ru-surface); border: 1px solid var(--ru-border); border-radius: var(--ru-radius);
-  padding: var(--ru-s4); min-width: 0; }
+  padding: var(--ru-s5); min-width: 0; box-shadow: var(--ru-shadow-sm); }
 .ru-chart-title { font-size: var(--ru-fs-16); font-weight: 700; line-height: var(--ru-lh-tight); margin: 0; }
 .ru-chart-sub { font-size: var(--ru-fs-12); color: var(--ru-text-2); margin: 2px 0 var(--ru-s2); }
 .ru-chart svg { display: block; width: 100%; height: auto; overflow: visible; }

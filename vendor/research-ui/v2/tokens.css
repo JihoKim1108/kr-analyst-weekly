@@ -1,0 +1,163 @@
+/* research-ui v2 — tokens.css
+   Source of truth: JihoKim1108.github.io/assets/research-ui/v2/.
+   Same class and token names as v1, so a page built for v1 works by swapping the folder.
+   Theme: follows the OS by default (<html data-theme="system">); data-theme="light" / "dark" force one.
+   Price colours follow the Korean convention (up = red, down = blue) and are always paired with ▲▼ and a sign. */
+
+@font-face { font-family: "Pretendard"; font-weight: 400; font-display: swap;
+  src: local("Pretendard Regular"), url("fonts/Pretendard-Regular.subset.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 600; font-display: swap;
+  src: local("Pretendard SemiBold"), url("fonts/Pretendard-SemiBold.subset.woff2") format("woff2"); }
+@font-face { font-family: "Pretendard"; font-weight: 700; font-display: swap;
+  src: local("Pretendard Bold"), url("fonts/Pretendard-Bold.subset.woff2") format("woff2"); }
+
+:root {
+  /* type: 12 · 14 · 16 · 18 · 22 · 28 · 36 (+ display for hero titles) */
+  --ru-font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --ru-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ru-fs-12: 12px; --ru-fs-14: 14px; --ru-fs-16: 16px; --ru-fs-18: 18px;
+  --ru-fs-22: 22px; --ru-fs-28: 28px; --ru-fs-36: 36px;
+  --ru-fs-display: clamp(30px, 1.6rem + 2vw, 50px);
+  --ru-lh: 1.75; --ru-lh-tight: 1.3;
+  --ru-track-tight: -0.022em;
+  --ru-prose: 720px; --ru-wide: 1160px;
+  /* space & shape */
+  --ru-s1: 4px; --ru-s2: 8px; --ru-s3: 12px; --ru-s4: 16px; --ru-s5: 24px; --ru-s6: 32px; --ru-s7: 48px; --ru-s8: 72px;
+  --ru-radius: 14px; --ru-radius-sm: 8px; --ru-radius-lg: 20px;
+  --ru-header-h: 60px;
+  --ru-ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* light (also the no-JS fallback when the OS is light) */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --ru-bg: #f6f7f9;
+  --ru-surface: #ffffff;
+  --ru-surface-2: #f1f3f6;
+  --ru-surface-3: #e9ecf1;
+  --ru-border: #e3e7ec;
+  --ru-border-strong: #cfd5dd;
+  --ru-text: #141a23;
+  --ru-text-2: #4b5563;
+  --ru-text-3: #737d8c;
+  --ru-accent: #3b5bdb;
+  --ru-accent-2: #7048e8;
+  --ru-accent-soft: #edf1ff;
+  --ru-accent-ink: #ffffff;
+  --ru-focus: #3b5bdb;
+  --ru-up: #e03131;
+  --ru-down: #1c6fd6;
+  --ru-stance-up: #0b7a6e;
+  --ru-stance-up-bg: #e1f5f1;
+  --ru-stance-neutral: #4b5563;
+  --ru-stance-neutral-bg: #eef0f3;
+  --ru-stance-down: #b45309;
+  --ru-stance-down-bg: #fdf0e1;
+  --ru-warn: #7a4d00;
+  --ru-warn-bg: #fff7e0;
+  --ru-warn-border: #f0c869;
+  --ru-ok: #1e7a3c;
+  --ru-chart-1: #3b5bdb;
+  --ru-chart-2: #e8590c;
+  --ru-chart-base: #98a2b3;
+  --ru-grid: #eceff3;
+  --ru-shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+  --ru-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px -8px rgba(16, 24, 40, .10);
+  --ru-shadow-lg: 0 2px 4px rgba(16, 24, 40, .04), 0 24px 48px -16px rgba(16, 24, 40, .18);
+  --ru-header-bg: rgba(255, 255, 255, .8);
+  --ru-hero-glow: radial-gradient(60% 90% at 10% 0%, rgba(59, 91, 219, .12), transparent 70%),
+                  radial-gradient(45% 80% at 95% 0%, rgba(112, 72, 232, .09), transparent 70%);
+  /* section colours (hub cards, page eyebrows) */
+  --ru-c-us: #3b5bdb; --ru-c-us-bg: #edf1ff;
+  --ru-c-kr: #0b7a6e; --ru-c-kr-bg: #e1f5f1;
+  --ru-c-apt: #c2410c; --ru-c-apt-bg: #fff0e6;
+}
+
+/* dark: the same block twice (forced, and system when the OS is dark) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ru-bg: #0b0e13;
+  --ru-surface: #12161d;
+  --ru-surface-2: #181d26;
+  --ru-surface-3: #202632;
+  --ru-border: #242b37;
+  --ru-border-strong: #333c4b;
+  --ru-text: #eceff4;
+  --ru-text-2: #a6afbd;
+  --ru-text-3: #808a9a;
+  --ru-accent: #91a7ff;
+  --ru-accent-2: #b197fc;
+  --ru-accent-soft: #1b2340;
+  --ru-accent-ink: #0b0e13;
+  --ru-focus: #b4c3ff;
+  --ru-up: #ff8787;
+  --ru-down: #74b4fc;
+  --ru-stance-up: #4fd1c5;
+  --ru-stance-up-bg: #0f2c2a;
+  --ru-stance-neutral: #b3bcc6;
+  --ru-stance-neutral-bg: #222833;
+  --ru-stance-down: #f6ad55;
+  --ru-stance-down-bg: #34240f;
+  --ru-warn: #f6c96b;
+  --ru-warn-bg: #2a2210;
+  --ru-warn-border: #7d5f1d;
+  --ru-ok: #8fd19e;
+  --ru-chart-1: #91a7ff;
+  --ru-chart-2: #ffa94d;
+  --ru-chart-base: #6b7585;
+  --ru-grid: #1f2530;
+  --ru-shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --ru-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -8px rgba(0, 0, 0, .5);
+  --ru-shadow-lg: 0 2px 4px rgba(0, 0, 0, .3), 0 24px 48px -16px rgba(0, 0, 0, .6);
+  --ru-header-bg: rgba(11, 14, 19, .74);
+  --ru-hero-glow: radial-gradient(60% 90% at 10% 0%, rgba(145, 167, 255, .16), transparent 70%),
+                  radial-gradient(45% 80% at 95% 0%, rgba(177, 151, 252, .11), transparent 70%);
+  --ru-c-us: #91a7ff; --ru-c-us-bg: #1b2340;
+  --ru-c-kr: #4fd1c5; --ru-c-kr-bg: #0f2c2a;
+  --ru-c-apt: #ffa94d; --ru-c-apt-bg: #33230f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --ru-bg: #0b0e13;
+    --ru-surface: #12161d;
+    --ru-surface-2: #181d26;
+    --ru-surface-3: #202632;
+    --ru-border: #242b37;
+    --ru-border-strong: #333c4b;
+    --ru-text: #eceff4;
+    --ru-text-2: #a6afbd;
+    --ru-text-3: #808a9a;
+    --ru-accent: #91a7ff;
+    --ru-accent-2: #b197fc;
+    --ru-accent-soft: #1b2340;
+    --ru-accent-ink: #0b0e13;
+    --ru-focus: #b4c3ff;
+    --ru-up: #ff8787;
+    --ru-down: #74b4fc;
+    --ru-stance-up: #4fd1c5;
+    --ru-stance-up-bg: #0f2c2a;
+    --ru-stance-neutral: #b3bcc6;
+    --ru-stance-neutral-bg: #222833;
+    --ru-stance-down: #f6ad55;
+    --ru-stance-down-bg: #34240f;
+    --ru-warn: #f6c96b;
+    --ru-warn-bg: #2a2210;
+    --ru-warn-border: #7d5f1d;
+    --ru-ok: #8fd19e;
+    --ru-chart-1: #91a7ff;
+    --ru-chart-2: #ffa94d;
+    --ru-chart-base: #6b7585;
+    --ru-grid: #1f2530;
+    --ru-shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+    --ru-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -8px rgba(0, 0, 0, .5);
+    --ru-shadow-lg: 0 2px 4px rgba(0, 0, 0, .3), 0 24px 48px -16px rgba(0, 0, 0, .6);
+    --ru-header-bg: rgba(11, 14, 19, .74);
+    --ru-hero-glow: radial-gradient(60% 90% at 10% 0%, rgba(145, 167, 255, .16), transparent 70%),
+                    radial-gradient(45% 80% at 95% 0%, rgba(177, 151, 252, .11), transparent 70%);
+    --ru-c-us: #91a7ff; --ru-c-us-bg: #1b2340;
+    --ru-c-kr: #4fd1c5; --ru-c-kr-bg: #0f2c2a;
+    --ru-c-apt: #ffa94d; --ru-c-apt-bg: #33230f;
+  }
+}

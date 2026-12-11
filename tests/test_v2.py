@@ -151,7 +151,7 @@ def test_footnotes_group_consecutive_ids_one_marker():
     assert "[M08]" not in h and "M08M09" not in h
     assert h.count('<ol class="ru-fn-list"') == 1 and h.count("<li>") == 2      # 문단 끝 목록은 중복 없이
     assert h.startswith("<p>") and "다음 문장이다" in h.split("</p>")[0]          # 문단이 쪼개지지 않음
-    head = partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"')
+    head = partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"', CUR_APT="")
     foot = partial("site-footer.html", SOURCES="<p>ECOS</p>", DISCLAIMER="<p>면책</p>", GENERATED="<p>생성</p>")
     page = (head + '<header id="report-head"></header>' + "".join(
         f'<section id="{i}"></section>' for i in ("sec-review", "sec-macro", "sec-flows", "sec-sector", "sec-deep",
@@ -176,7 +176,7 @@ def test_tidy_text_and_minus_check():
     from kraw.render import tidy_text
     out = tidy_text("<p>원/달러는 1321.0원, 수익률 -26.2%, 2026-12-04, 10Y-3Y</p><script>x=-1</script>")
     assert "1,321.0원" in out and "−26.2%" in out and "2026-12-04" in out and "10Y-3Y" in out and "x=-1" in out
-    head = partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR="")
+    head = partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR="", CUR_APT="")
     foot = partial("site-footer.html", SOURCES="<p>a</p>", DISCLAIMER="<p>b</p>", GENERATED="<p>c</p>")
     assert "ASCII hyphen used as minus sign in visible text" in check_page(head + "<p>수익률 -26.2%</p>" + foot)
     from kraw.render import tidy_plain

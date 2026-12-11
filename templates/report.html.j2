@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="dark">
+<html lang="ko" data-theme="system">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,22 +20,8 @@
 <main id="main" class="ru-wrap">
 {% if meta.mock_data or meta.mock_llm %}<div class="ru-limits" role="note"><strong>테스트 데이터</strong> {% if meta.mock_data %}모의 데이터 — 파이프라인 점검용 합성 수치이며 실제 지표가 아닙니다.{% endif %}{% if meta.mock_llm %} 본문은 모의 LLM이 기계적으로 생성했습니다.{% endif %}</div>{% endif %}
 {% if superseded %}<div class="ru-correction" id="superseded" role="note"><strong>정정 전 버전</strong> 이 페이지는 {{ superseded.week }}의 정정 전 원본으로, 기록을 위해 보존합니다. <a href="{{ superseded.current }}">정정된 보고서 보기</a></div>{% endif %}
-<div class="ru-layout">
-<details class="ru-toc" open><summary>목차</summary><ol>
-  <li><a href="#sec-review">지난주 판단 점검</a></li>
-  <li><a href="#sec-macro">매크로</a></li>
-  <li><a href="#sec-flows">투자자별 수급</a></li>
-  <li><a href="#sec-sector">섹터 로테이션</a></li>
-  {% for d in deeps %}<li><a href="#sec-deep">{{ d.title }}</a></li>{% endfor %}
-  <li><a href="#sec-calendar">다음 주 일정</a></li>
-  <li><a href="#sec-risk">다음 주 체크리스트</a></li>
-  {% if explorer %}<li><a href="#sec-explore">지표 탐색기</a></li>{% endif %}
-  <li><a href="#sec-limits">데이터 한계</a></li>
-  <li><a href="#sec-archive">지난 보고서</a></li>
-</ol></details>
-<div class="ru-main">
 <header class="ru-report-head" id="report-head">
-  <p class="ru-eyebrow">한국 · 주간 전략 · {{ fs.week }}</p>
+  <p class="ru-eyebrow"><span class="ru-badge kr-badge">한국 · 주간 전략</span><span class="kr-eyebrow-date">{{ fs.week }}</span></p>
   <h1 class="ru-title">{{ summ.title }}</h1>
   {% if concl_html %}<div class="ru-lede">결론: {{ concl_html|safe }}</div>{% endif %}
   <div class="ru-meta"><span>데이터 기준 {{ fs.data_date }}</span><span>생성 {{ meta.generated }}</span>{% if correction %}<span class="ru-pill" data-state="warn">정정 {{ correction.at }}</span>{% endif %}{% if not latest %}<a href="{{ base }}index.html">최신 보고서</a>{% endif %}</div>
@@ -50,6 +36,18 @@
 {% if kpis %}<div class="ru-kpis" style="--ru-kpi-n: {{ kpis|length }}">{% for k in kpis %}<div class="ru-kpi"><span class="ru-kpi-label">{{ k.label }}</span><span class="ru-kpi-value">{{ k.value }}</span>{% if k.cls %}<span class="ru-chg {{ k.cls }}">{{ k.sub }}</span>{% else %}<span class="ru-muted ru-small">{{ k.sub }}</span>{% endif %}<span class="ru-kpi-src">{{ k.src }}</span></div>{% endfor %}</div>{% endif %}
 {% if key_points %}<section class="ru-keypoints" aria-labelledby="kp-title"><h2 id="kp-title">핵심 요약</h2><ol>{% for p in key_points %}<li>{{ p|safe }}</li>{% endfor %}</ol></section>{% endif %}
 
+<nav class="ru-subnav" aria-label="이 페이지 목차"><ol>
+  <li><a href="#sec-review">지난주 판단 점검</a></li>
+  <li><a href="#sec-macro">매크로</a></li>
+  <li><a href="#sec-flows">투자자별 수급</a></li>
+  <li><a href="#sec-sector">섹터 로테이션</a></li>
+  {% for d in deeps %}<li><a href="#sec-deep">{{ d.title }}</a></li>{% endfor %}
+  <li><a href="#sec-calendar">다음 주 일정</a></li>
+  <li><a href="#sec-risk">다음 주 체크리스트</a></li>
+  {% if explorer %}<li><a href="#sec-explore">지표 탐색기</a></li>{% endif %}
+  <li><a href="#sec-limits">데이터 한계</a></li>
+  <li><a href="#sec-archive">지난 보고서</a></li>
+</ol></nav>
 <section class="ru-section kr-sec" id="sec-review">
   <h2 class="ru-h2">지난주 판단 점검</h2>
   {% if review %}<div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>지난주 판단</th><th>반증 조건</th><th class="num">이번 주 값</th><th>결과</th><th>근거</th></tr></thead><tbody>
@@ -150,7 +148,6 @@
   <h2 class="ru-h2">지난 보고서</h2>
   <ul class="kr-archive">{% for a in archive %}<li><a href="{{ base }}w/{{ a.slug }}.html">{{ a.week }} · {{ a.title }}</a>{% if a.corrected %} <span class="ru-tag">정정</span>{% endif %}{% if a.superseded %} <span class="ru-tag">보존본</span>{% endif %}</li>{% endfor %}</ul>
 </section>
-</div></div>
 </main>
 {{ ru_footer|safe }}
 {% if explorer %}

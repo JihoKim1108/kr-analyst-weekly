@@ -1,4 +1,4 @@
-"""RV-16: verify vendor/research-ui/v1 matches its manifest (and the hub source when it is checked out next to us).
+"""RV-16: verify vendor/research-ui/v2 matches its manifest (and the hub source when it is checked out next to us).
 
 Usage: python scripts/check_ui_sync.py [--hub PATH]   (exit 1 on any mismatch)"""
 from __future__ import annotations
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = ROOT / "vendor" / "research-ui" / "v1"
+VENDOR = ROOT / "vendor" / "research-ui" / "v2"
 
 
 def digest(root: Path) -> dict[str, str]:
@@ -29,7 +29,7 @@ def main(argv: list[str]) -> int:
                 if got.get(k) != man["files"].get(k)]
     if css_hash(got) != man["css_hash"]:
         problems.append("css_hash mismatch")
-    src = hub / "assets" / "research-ui" / "v1"
+    src = hub / "assets" / "research-ui" / "v2"
     if src.exists():
         hub_files = digest(src)
         problems += [f"vendor differs from hub source: {k}" for k in sorted(set(got) | set(hub_files))
@@ -39,7 +39,7 @@ def main(argv: list[str]) -> int:
         where = "manifest only (hub checkout not found)"
     for p in problems:
         print("FAIL", p)
-    print(f"research-ui v1 css_hash {man['css_hash']} · {len(got)} files · checked against {where}: "
+    print(f"research-ui v2 css_hash {man['css_hash']} · {len(got)} files · checked against {where}: "
           f"{'OK' if not problems else 'MISMATCH'}")
     return 1 if problems else 0
 

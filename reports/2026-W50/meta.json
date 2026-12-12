@@ -1,0 +1,12 @@
+{
+ "week": "2026-W50",
+ "data_date": "2026-12-11",
+ "generated": "2026-12-12 22:06 KST",
+ "writer": "claude-opus-5-5",
+ "critic": "claude-sonnet-5-5",
+ "mock_data": false,
+ "mock_llm": false,
+ "warnings": [
+  "국내 일정 파일(config/calendar.yaml)의 마지막 날짜 2026-12-31까지 20일 남음 — 공식 기관 페이지에서 다음 일정을 확인해 추가해야 한다"
+ ]
+}

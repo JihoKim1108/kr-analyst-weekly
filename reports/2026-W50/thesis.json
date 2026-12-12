@@ -1,0 +1,32 @@
+[
+ {
+  "sector": "semis",
+  "stance": "중립",
+  "claim": "메모리 수출이 이익 지표를 받치지만 PBR 밴드 최상단과 영업이익률 최고치가 겹쳐 중립을 유지한다.",
+  "falsify": {
+   "fact_label": "메모리(HS 854232) 수출 증가율",
+   "op": "<",
+   "threshold": 0
+  }
+ },
+ {
+  "sector": "semis",
+  "stance": "중립",
+  "claim": "바스켓 가격 추세가 코스피 대비 부진해 상대강도 회복 전까지 중립을 유지한다.",
+  "falsify": {
+   "fact_label": "반도체 바스켓 3개월 상대수익률",
+   "op": ">",
+   "threshold": 0
+  }
+ },
+ {
+  "sector": "semis",
+  "stance": "중립",
+  "claim": "섹터 PBR이 장기 분포 최상단에 있어 우호로 올리기에는 밸류에이션 부담이 크다.",
+  "falsify": {
+   "fact_label": "반도체 섹터 PBR",
+   "op": "<",
+   "threshold": 1.6
+  }
+ }
+]

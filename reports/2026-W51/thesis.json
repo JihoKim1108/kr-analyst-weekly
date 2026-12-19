@@ -1,0 +1,32 @@
+[
+ {
+  "sector": "semis",
+  "stance": "중립",
+  "claim": "바스켓 3개월 상대수익률이 음(-)이어서 가격 추세가 코스피 대비 부진하므로 중립을 유지한다.",
+  "falsify": {
+   "fact_label": "반도체 바스켓 3개월 상대수익률",
+   "op": ">",
+   "threshold": 0
+  }
+ },
+ {
+  "sector": "semis",
+  "stance": "중립",
+  "claim": "섹터 PBR이 장기 분포 밴드 최상단에 있어 우호로 올리기에는 밸류에이션 부담이 크다.",
+  "falsify": {
+   "fact_label": "반도체 섹터 PBR",
+   "op": "<",
+   "threshold": 1.6
+  }
+ },
+ {
+  "sector": "semis",
+  "stance": "중립",
+  "claim": "섹터 영업이익률이 2016Q1 이후 최고치에 있어 비우호로 내리지 않으며, 이익률이 하락하면 이 근거가 약해진다.",
+  "falsify": {
+   "fact_label": "반도체 섹터 영업이익률(분기)",
+   "op": "<",
+   "threshold": 63.6
+  }
+ }
+]

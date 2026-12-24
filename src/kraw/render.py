@@ -10,6 +10,7 @@ from pathlib import Path
 import markdown as mdlib
 from jinja2 import Environment, FileSystemLoader
 
+from . import brief
 from . import calendar as kcal
 from . import charts, hold, reach, shell_dom
 from . import thesis as th_mod
@@ -75,7 +76,7 @@ def chg_cls(v: float | None) -> str:
 
 
 class Footnotes:
-    """[M08][M09] 같은 연속 근거 표시 → 문장 끝 각주 버튼 1개 + 팝오버(번호·지표명·값·출처).
+    """[M08][M09] 같은 근거 표시 → 문단 끝 '근거 N개' 버튼 1개 + 팝오버(번호·지표명·값·출처).
     JS가 없거나 인쇄할 때는 문단 끝의 근거 목록(ru-fn-list)이 보인다. Fact ID는 데이터·검증에 그대로 남는다."""
 
     def __init__(self, fs: FactSheet):
@@ -100,7 +101,7 @@ class Footnotes:
         # 팝오버는 문단 안에 들어가므로 블록 요소(ol·li) 대신 span만 쓴다(research-ui v2 README)
         items = "".join(f'<span class="ru-fn-item">{self.text(i)}</span>' for i in ids)
         return (f'<span class="ru-fn"><button type="button" class="ru-fn-btn" aria-expanded="false" aria-controls="{pid}" '
-                f'aria-label="근거 {len(ids)}개">[{self.n}]</button><span class="ru-fn-pop" id="{pid}" role="tooltip" hidden>'
+                f'data-count="{len(ids)}">근거 {len(ids)}개</button><span class="ru-fn-pop" id="{pid}" role="tooltip" hidden>'
                 f'{items}</span></span>')
 
     def _block(self, inner: str) -> tuple[str, list[str]]:
@@ -109,9 +110,10 @@ class Footnotes:
         def sub(m: re.Match) -> str:
             ids = list(dict.fromkeys(ID_RE.findall(m.group(0))))
             seen.extend(i for i in ids if i not in seen)
-            return self.marker(ids)
+            return ""
 
-        return ID_GROUP_RE.sub(sub, inner), seen
+        body = ID_GROUP_RE.sub(sub, inner)
+        return (body.rstrip() + " " + self.marker(seen) if seen else body), seen
 
     def html(self, md: str) -> str:
         """마크다운 → HTML. 문단·목록 항목마다 각주를 묶고 끝에 근거 목록을 붙인다."""
@@ -298,14 +300,14 @@ def heat_rows(fs: FactSheet) -> list[dict]:
         cells = []
         for k, lab in HEAT_COLS:
             e = None if is_b else ex(r, k)
-            cells.append({"v": num(r.get(k), 1, "%", sign=True), "lab": lab,
+            cells.append({"key": k, "v": num(r.get(k), 1, "%", sign=True), "lab": lab,
                           "ex": None if is_b else num(e, 1, "%p", sign=True),
                           "lvl": "bench" if is_b else heat_level(e, HEAT_STEPS[k]),
                           "rlvl": heat_level(r.get(k), HEAT_STEPS[k])})   # 기간 수익률 보기의 칸 색
         z = r.get("z")
         zl = "flat" if z is None else heat_level(z, (1.0, 2.0))
         out.append({"name": r["name"], "fid": r["fid"], "cells": cells, "z": num(z, 1, sign=True), "zlvl": zl,
-                    "bench": is_b})
+                    "bench": is_b, "mid": 5 < len(out) <= len(sectors) - 5})   # 휴대폰: 위 5개·아래 5개 먼저
     return out
 
 
@@ -397,15 +399,23 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
     thesis = th_mod.flat(th_mod.load(week_dir / "thesis.json"))
     fn = Footnotes(fs)
     summ = summary_parts(secs.get("summary", ""))
-    concl_html = fn.inline(summ["concl"]) if summ["concl"] else ""   # 각주 번호는 화면 순서대로
-    rules_html = [fn.inline(x) for x in summ["rules"]]
+
+    def fold(md: str) -> tuple[str, list[dict]]:
+        lead, rest = brief.split_lead(md)
+        return fn.html(lead), [{"title": t, "html": fn.html(b)} for t, b in rest]
+
+    groups = th_mod.load(week_dir / "thesis.json")
+    concl_html = fn.inline(summ["concl"]) if summ["concl"] else ""
+    # 조건은 결론에서 떼어 목록으로 보인다. 예전 회차는 구조(thesis)에서 같은 문장을 만들고, 결론 원문은 접어서 남긴다.
+    rules = summ["rules"] or th_mod.rule_lines(groups, fs)
+    rules_html = [fn.inline(x) for x in rules]
     key_points = [fn.inline(b) for b in summ["bullets"]]
     review = [{"claim": f.label.split(": ", 1)[-1], "cond": f.context.get("condition", ""), "now": fmt(f),
                "res": f.context.get("triggered") or f.context.get("status", ""), "data": f.context.get("data", ""),
                "fn": fn.single(f.id)} for f in fs.facts if f.id.startswith("T")]
     review_html = fn.html(split_heading(secs.get("review", ""), SECTION_TITLES["review"])[1])
     macro_head, macro_body = split_heading(secs.get("macro", ""), SECTION_TITLES["macro"])
-    macro_html = fn.html(macro_body)
+    macro_lead, macro_folds = fold(macro_body)
     macro = [{"label": f.label, "now": fmt(f), "prev": fmt(f, "prev_week" if "prev_week" in f.context else "prev"),
               "basis": ("주간 비교" if "prev_week" in f.context else (f.as_of or "—")),
               "rel": (("결정 " if f.release_basis == "결정일" else "발표 ") + f.released_at) if f.released_at and "prev_week" not in f.context
@@ -414,7 +424,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
               "missing": f.kind == "missing"} for f in fs.facts if f.id.startswith("M")]
     flows = flows_vm(fs)
     sector_head, sector_body = split_heading(secs.get("sector", ""), SECTION_TITLES["sector"])
-    sector_html = fn.html(sector_body)
+    sector_lead, sector_folds = fold(sector_body)
     heat = heat_rows(fs)
     for h in heat:
         h["fn"] = fn.single(h["fid"])
@@ -423,20 +433,20 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
     for i, (k, v) in enumerate(deep_md):
         ex = fs.extras.get("deep", [{}])[i] if i < len(fs.extras.get("deep", [])) else {}
         dp = deep_parts(v)
-        fal = []
-        for t in thesis:
-            f = fs.by_label(t["falsify"]["fact_label"])
-            thr = float(t["falsify"]["threshold"])
-            margin = None if f is None or not isinstance(f.value, (int, float)) else abs(f.value - thr)
-            d = f.digits if f is not None else 1
-            fal.append({"cond": f"{t['falsify']['fact_label']} {t['falsify']['op']} {num(thr, d)}",
-                        "now": fmt(f), "margin": num(margin, d), "to": th_mod.target(t["stance"], t["direction"]) if t.get("direction") else None,
-                        "keep": t.get("keep_reason", ""), "reach": reach_text(reach.judge(t["falsify"], fs), d, f)})
+        lead, folds = fold(dp["body"])
         stocks = [{**s, "pbr": num(s.get("pbr"), 1, "배"), "per": num(s.get("per"), 1, "배"), "opm": num(s.get("opm"), 1, "%"),
                    "op_yoy": num(s.get("op_yoy"), 1, "%", sign=True), "fn": fn.single(s["fid"])} for s in ex.get("stocks", [])]
         deeps.append({"key": k.split(":")[-1], "title": dp["title"], "stance": dp["stance"],
-                      "stance_cls": STANCE_CLS.get(dp["stance"], "stance-none"), "html": fn.html(dp["body"]),
-                      "stocks": stocks, "falsify": fal, "charts": deep_charts(ex.get("name", "섹터"), ex, fs)})
+                      "stance_cls": STANCE_CLS.get(dp["stance"], "stance-none"), "lead": lead, "folds": folds,
+                      "stocks": stocks, "charts": deep_charts(ex.get("name", "섹터"), ex, fs)})
+    checks = brief.check_rows(fs, thesis, fmt, num, reach_text)
+    for c in checks:
+        c["fn"] = fn.marker(c["fids"]) if c["fids"] else "—"
+    sector_name = re.sub(r"^심층:\s*", "", deeps[0]["title"]) if deeps else ""
+    stance = deeps[0]["stance"] if deeps else ""
+    split = bool(rules) and not summ["rules"] and stance
+    answer = f"{sector_name} 시각은 {stance}{ida(stance)}." if split else concl_html
+    prev = brief.previous(week_dir)
     cal = fs.extras.get("calendar") or {}
     cal_rows = []
     events, cal_next, cal_from = calendar_vm(fs, meta)
@@ -463,19 +473,42 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
     gen = (f"<p>데이터 기준 {html.escape(fs.data_date)} · 생성 {html.escape(meta['generated'])} · 작성 {html.escape(meta['writer'])} · "
            f"비평 {html.escape(meta['critic'])}</p><p>검증(코드): 숫자 대조 {vr['numbers_ok']}/{vr['numbers_checked']} · "
            f"시점 대조 · 문체 검사 · 재작성 후에도 남은 문장은 Fact 기반 문장으로 대체</p>")
-    return tidy_text(_env().get_template("report.html.j2").render(
-        fs=fs, meta=meta, summ=summ, key_points=key_points, concl_html=concl_html, rules_html=rules_html, held=held, kpis=kpis(fs), review=review,
-        review_html=review_html, macro=macro, macro_head=macro_head, macro_html=macro_html, flows=flows,
-        sector_head=sector_head, sector_html=sector_html, heat=heat, heat_cols=HEAT_COLS, deeps=deeps, cal_rows=cal_rows, cal=cal,
+    return tidy_text(brief.gloss(_env().get_template("report.html.j2").render(
+        fs=fs, meta=meta, summ=summ, key_points=key_points, answer_html=answer, concl_full=concl_html if split else "", rules_html=rules_html,
+        stance=stance, stance_cls=STANCE_CLS.get(stance, "stance-none"), sector_name=sector_name, head_facts=brief.headline_facts(fs, num),
+        changes=brief.changes(fs, week_dir, stance, sector_name, num) if stance else [], prev_week=prev.name if prev else "",
+        checks=checks, has_reach=any(c["reach"] for c in checks), risk_titles=[x for x in map(plain, brief.list_titles(risk_body)) if not any(x == c["label"] for c in checks)],
+        heat_opt=("1m", "ytd"), explorer_n=sum(1 for s in (explorer or {}).get("series", []) if s.get("v")),
+        explorer_chart=brief.explorer_chart(explorer, charts, num), held=held, kpis=kpis(fs), review=review,
+        review_html=review_html, macro=macro, macro_head=macro_head, macro_lead=macro_lead, macro_folds=macro_folds, flows=flows,
+        sector_head=sector_head, sector_lead=sector_lead, sector_folds=sector_folds, heat=heat, heat_cols=HEAT_COLS, deeps=deeps, cal_rows=cal_rows, cal=cal,
         cal_next=cal_next, cal_from=cal_from,
         risk_html=risk_html, limits=[fn.html(x).replace("<p>", "").replace("</p>", "") for x in limits(fs, meta)],
-        explorer=json.dumps(explorer, ensure_ascii=False) if explorer else None, cfg=cfg, archive=archive, latest=latest,
+        explorer=bool(explorer), cfg=cfg, archive=archive, latest=latest,
         base=base, page_url=page_url, summary_text=summary_text, correction=meta.get("correction"), superseded=superseded,
         ru_head=partial("head.html", ASSET=base + UI_REL),
         ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"', CUR_APT=""),
         ru_footer=partial("site-footer.html", SOURCES=sources, DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED=gen),
         order_ids=ORDER_IDS,
-    ))
+    )))
+
+
+def explorer_page(explorer: dict, cfg: dict) -> str:
+    """지표 탐색기(별도 페이지). 본문에는 바로가기와 대표 차트만 남는다."""
+    return tidy_text(_env().get_template("explore.html.j2").render(
+        explorer=brief.explorer_payload(explorer), ru_head=partial("head.html", ASSET=UI_REL),
+        ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"', CUR_APT=""),
+        ru_footer=partial("site-footer.html", SOURCES="<p>한국은행 ECOS, 관세청 수출입 무역통계(공공데이터포털)</p>",
+                          DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED="<p>보고서를 발행할 때 함께 갱신합니다.</p>")))
+
+
+def check_explorer(page: str) -> list[str]:
+    out = [f"missing #{i}" for i in ("site-header", "sec-explore", "macro-data", "site-footer") if f'id="{i}"' not in page]
+    if "{{" in page or "Traceback" in page:
+        out.append("internal text on page")
+    if shell_dom.skeleton(page) != shell_skeleton():
+        out.append("site header/footer structure differs from the shared research-ui partials (RV-16)")
+    return out
 
 
 def latest_json(week_dir: Path, held: dict | None = None) -> dict:
@@ -485,6 +518,7 @@ def latest_json(week_dir: Path, held: dict | None = None) -> dict:
     title = html.unescape(s["title"]) + (" — 테스트 데이터(mock), 공개용 아님" if mock else "")
     return {"title": title, "date": meta["data_date"], "label": f"한국 주간 전략 · {week_dir.name}",
             "summary": plain(s["concl"]) if s["concl"] else "", "url": SITE_URL,
+            **brief.latest_facts(week_dir, FactSheet.load(week_dir / "factsheet.json"), num),
             "published": meta["generated"][:10], "corrected": bool(meta.get("correction")),
             **({"hold": {"week": held["week"], "reason": held["reason"], "at": held["at"]}} if held else {})}
 
@@ -522,6 +556,8 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
         if i == 0:
             page = build_page(p, explorer, cfg, archive, latest=True, base="", page_url=SITE_URL, held=held)
             (site / "index.html").write_text(page, encoding="utf-8")
+            if explorer:
+                (site / "explore.html").write_text(explorer_page(explorer, cfg), encoding="utf-8")
             (site / "latest.json").write_text(json.dumps(latest_json(p, held), ensure_ascii=False, indent=1), encoding="utf-8")
     for o in old:
         current = o.name.rsplit("-v", 1)[0]

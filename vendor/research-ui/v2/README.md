@@ -1,8 +1,16 @@
 # research-ui v2
 
-허브 홈과 `/apt/`가 쓰는 디자인 시스템. v1과 클래스·토큰 이름이 같아 그대로 바꿔 끼울 수 있다. 미국·한국 리포는 아직 v1을 복사해 쓰므로 `v1/`은 그대로 둔다. 두 리포를 옮길 때는 이 폴더를 `vendor/research-ui/v2/`로 복사하고 각 리포의 `check_ui_sync.py` 경로를 v2로 바꾼다. 파일을 고치면 `python3 scripts/build_manifest.py v2`로 해시를 다시 만든다.
+네 페이지가 모두 쓰는 디자인 시스템. 미국·한국 리포는 이 폴더를 `vendor/research-ui/v2/`에 그대로 복사해 쓰고 `check_ui_sync.py`로 같은지 확인한다. `v1/`은 과거 회차 보존용이다. 파일을 고치면 `python3 scripts/build_manifest.py v2`로 해시를 다시 만든다.
 
 v1에서 바뀐 점: 라이트 기본(시스템 설정 따름), 테마 순서 자동→라이트→다크, 반투명 고정 헤더와 브랜드 마크, 부동산 메뉴(`{{CUR_APT}}`), 히어로·통계 띠(`.ru-hero`, `.ru-stats`), 허브 카드(`.ru-hub-card`), 페이지 안 목차 띠(`.ru-subnav`), 긴 표 접기(`ResearchUI.moreRows`), 둥근 카드·표·버튼.
+
+휴대폰에서 짧게 읽기(2026-12): 새 컴포넌트를 만들기 전에 아래를 먼저 쓴다.
+
+- `.ru-table.ru-compact`: 640px 이하에서 한 행을 2~3줄로 줄인다. `td[data-label]`이 이름표, `td.ru-opt`는 휴대폰에서 먼저 빼는 열(펼치기 단추를 누르면 나온다. 단추는 `data-phone-rows`가 만든다), `td.ru-act`는 단추 칸.
+- `<table data-phone-rows="5" data-more-label="전체 보기">`: 휴대폰에서 위 5행만 보이고 단추로 펼친다. 행에 `class="ru-mid"`가 있으면 그 행들을 접는다(위·아래만 먼저 보일 때). 스크립트에서는 `ResearchUI.phoneRows(table, 5, label)`.
+- `<details data-open-wide>`: 900px 이상에서는 펼쳐 둔다. 인쇄할 때는 모든 `details`와 숨긴 행이 펼쳐진다. 접힌 곳을 가리키는 `#앵커`로 들어오면 자동으로 연다.
+- `.ru-answer`(결론 한 문장), `.ru-facts`(핵심 숫자), `.ru-fn-btn[data-count]`(문단 끝 "근거 N개").
+- 목차 띠는 6개 이하. 오른쪽에 더 있으면 흐려진다. 누르는 영역은 44px 이상.
 
 | 파일 | 내용 |
 |---|---|

@@ -91,3 +91,21 @@ svg .tip-line { stroke: var(--ru-text-2); stroke-width: 1; stroke-dasharray: 3 3
 
 /* PBR 변화 분해: 시작·끝 합계 막대 */
 .ru-chart .bar-total { fill: var(--ru-text-3); }
+
+/* 3단계: 첫 화면과 접기 */
+.kr-changes { margin: var(--ru-s3) 0; max-width: var(--ru-prose); }
+.kr-changes h2 { font-size: var(--ru-fs-14); font-weight: 700; margin: 0 0 var(--ru-s1); letter-spacing: 0; }
+.kr-changes h2 .ru-muted { font-weight: 400; font-size: var(--ru-fs-12); }
+.kr-changes ul { margin: 0; padding-left: 1.2em; }
+.kr-changes li { margin-bottom: 2px; }
+.kr-changes .kr-rules { color: var(--ru-text); }
+.kr-more { margin: var(--ru-s2) 0; font-size: var(--ru-fs-14); }
+.kr-more > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; color: var(--ru-text-2); }
+.kr-more > summary::before { content: "▸"; margin-right: 6px; }
+.kr-more[open] > summary::before { content: "▾"; }
+.kr-corr > summary { color: var(--ru-warn); }
+.kr-back { margin: var(--ru-s4) 0 0; font-size: var(--ru-fs-14); }
+.kr-back a { display: inline-flex; min-height: 44px; align-items: center; }
+.kr-phone { display: none; }
+@media (max-width: 640px) { .kr-phone { display: inline; } .kr-sec .ru-charts { gap: var(--ru-s3); } }
+.kr-back + .ru-section { border-top: 0; }

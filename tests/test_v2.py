@@ -150,11 +150,11 @@ def test_forbidden_word_ignores_net_buying():
     assert [i for i in verify.check_section("macro", "매수 관점이다.", fs, cfg).issues if i["type"] == "forbidden_word"]
 
 
-def test_footnotes_group_consecutive_ids_one_marker():
+def test_footnotes_one_marker_per_paragraph():
     fs = _fs(Fact("M08", "소비자물가 상승률", 2.7, "%", "2026-11", "ECOS", "macro"),
              Fact("M09", "근원물가 상승률", 2.1, "%", "2026-11", "ECOS", "macro"))
     h = Footnotes(fs).html("물가는 올랐다[M08][M09]. 다음 문장이다[M08].")
-    assert h.count('class="ru-fn-btn"') == 2 and 'aria-label="근거 2개">[1]' in h
+    assert h.count('class="ru-fn-btn"') == 1 and 'data-count="2">근거 2개</button>' in h
     assert "[M08]" not in h and "M08M09" not in h
     assert h.count('<ol class="ru-fn-list"') == 1 and h.count("<li>") == 2      # 문단 끝 목록은 중복 없이
     assert h.startswith("<p>") and "다음 문장이다" in h.split("</p>")[0]          # 문단이 쪼개지지 않음

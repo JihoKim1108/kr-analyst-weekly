@@ -87,3 +87,4 @@ svg .tip-line { stroke: var(--ru-text-2); stroke-width: 1; stroke-dasharray: 3 3
 .kr-eyebrow-date { color: var(--ru-text-2); font-weight: 500; }
 .ru-subnav { margin-top: var(--ru-s2); }
 .ru-subnav + .ru-section { border-top: 0; }
+.kr-rules { margin: var(--ru-s3) 0 0; padding-left: 1.2em; color: var(--ru-text-2); max-width: var(--ru-prose); }

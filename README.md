@@ -16,7 +16,7 @@
 | Layer 1 수급 | 투자자별(외국인·기관·개인·기타법인) **월간** 순매수, 3·12개월 누적(한국거래소 작성, ECOS 재수록) | 표 + 막대 차트. 주간·업종 수급은 공식 API가 없어 없음 |
 | Layer 3 심층 | 반도체 하나만. 판단 중심은 섹터 PBR 밴드(분기말 분포 위치)와 영업이익률 사이클 위치. 4개 분기 PER은 보조. 수출 단가·물량 분해, 섹터 시각과 반증 조건 | 글 + 정적 차트 3개 |
 
-이 밖에 "지난주 판단 점검"(지난주 반증 조건을 이번 주 데이터로 기계적으로 평가), "다음 주 일정"(공식 일정표, `config/calendar.yaml`), "다음 주 체크리스트", "데이터 한계"가 붙는다. 근거 Fact ID는 문장 끝 각주 버튼 하나로 묶어 누르면 근거(지표·값·기준·출처)가 보인다. 화면은 허브의 공통 디자인 시스템(research-ui v1, `vendor/`)을 쓴다. 예시 화면은 [docs/sample-report.html](docs/sample-report.html)(가상 수치)이다.
+이 밖에 "지난주 판단 점검"(지난주 반증 조건을 이번 주 데이터로 기계적으로 평가), "다음 주 일정"(공식 일정표, `config/calendar.yaml`), "다음 주 체크리스트", "데이터 한계"가 붙는다. 근거 Fact ID는 문장 끝 각주 버튼 하나로 묶어 누르면 근거(지표·값·기준·출처)가 보인다. 화면은 허브의 공통 디자인 시스템(research-ui v2, `vendor/`)을 쓴다. 예시 화면은 [docs/sample-report.html](docs/sample-report.html)(가상 수치)이다.
 
 ## 구조
 
@@ -32,7 +32,7 @@ src/kraw/    sources/{ecos,krx,dart,customs}.py · schemas.py · compute.py · f
              writer.py · mockllm.py · verify.py · render.py · main.py
 prompts/     analyst_system.md · section_*.md · critic.md   (코드와 분리)
 templates/   report.html.j2 · site.css(한국 전용 구성요소, 디자인 토큰만 사용)
-vendor/      research-ui/v1 (허브 원본 복사본, scripts/check_ui_sync.py로 해시 확인)
+vendor/      research-ui/v2 (허브 원본 복사본, scripts/check_ui_sync.py로 해시 확인)
 config/      calendar.yaml(공식 발표 일정, 출처 URL 포함)
 docs/        DECISIONS.md(자율 결정·사실 확인) · RUNBOOK.md(운영·유지보수·정정 절차)
 tests/       어댑터·계산·검증 테스트, fixtures/(녹화 응답 + 합성 데이터 가짜 API)

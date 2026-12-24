@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 from . import calendar as kcal
-from . import compute, render
+from . import compute, hold, render, thesis
 from .factsheet import FactSheet
 from .sources import Http, customs, dart, ecos, krx
 from .verify import summarize
@@ -23,6 +23,9 @@ ROOT = Path(__file__).resolve().parents[2]
 REPORTS, SITE = ROOT / "reports", ROOT / "site"
 KST = timezone(timedelta(hours=9))
 KEYS = ["ECOS_API_KEY", "KRX_API_KEY", "DART_API_KEY", "DATA_GO_KR_KEY", "ANTHROPIC_API_KEY"]
+
+
+HELD, SKIPPED = 4, 5   # run의 종료 코드: 발행 보류 / 이미 발행된 주라 건너뜀
 
 
 def load_cfg() -> tuple[dict, dict, dict]:
@@ -47,8 +50,7 @@ def previous(week: str, reports_dir: Path = REPORTS) -> tuple[FactSheet | None, 
     if not dirs:
         return None, []
     p = dirs[-1]
-    th = json.loads((p / "thesis.json").read_text(encoding="utf-8")) if (p / "thesis.json").exists() else []
-    return FactSheet.load(p / "factsheet.json"), th
+    return FactSheet.load(p / "factsheet.json"), thesis.load(p / "thesis.json")
 
 
 # ───────────────────────── fetch ─────────────────────────
@@ -139,15 +141,6 @@ def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path =
     return inp
 
 
-def critical_failure(inp: compute.Inputs) -> list[str]:
-    failed = []
-    if not any(r.ok for r in inp.ecos.values()):
-        failed.append("ecos")
-    if not inp.krx_idx or not inp.krx_idx.ok:
-        failed.append("krx")
-    return failed
-
-
 # ───────────────────────── run ─────────────────────────
 def run(args) -> int:
     series_cfg, sectors_cfg, report_cfg = load_cfg()
@@ -156,18 +149,22 @@ def run(args) -> int:
     week = args.week if args.week and args.week != "auto" else week_of(dd)
     out = REPORTS / week if not args.out else Path(args.out) / week
     print(f"[kraw] {week} · 데이터 기준 {dd} · {'모의 API' if args.fake_api else '실제 API'}")
+    if getattr(args, "if_missing", False) and (out / "report.md").exists():
+        print(f"[kraw] {week}는 이미 발행됨 → 건너뜀")
+        return SKIPPED
     print("[1/5] fetch")
     inp = fetch_all(series_cfg, sectors_cfg, report_cfg, dd, out.parent)
     inp.week = week
-    crit = critical_failure(inp)
-    if len(crit) >= 2:
-        out.mkdir(parents=True, exist_ok=True)
-        (out / "abort.json").write_text(json.dumps({"failed": crit, "at": now.isoformat()}, ensure_ascii=False), encoding="utf-8")
-        print(f"[kraw] 핵심 소스 동시 실패 {crit} → 발행 중단")
-        return 2
     print("[2/5] compute")
     fs, explorer = compute.build(inp)
     print(f"  Fact {len(fs.facts)}개 (결측 {sum(f.kind == 'missing' for f in fs.facts)})")
+    site = Path(args.site) if args.site else SITE
+    why = hold.reasons(inp, fs, report_cfg)
+    if why:   # LLM을 부르기 전에 멈춘다. 직전 회차는 그대로 두고 사이트에 지연 사유만 띄운다.
+        hold.write(out.parent, week, dd, now, why)
+        render.build_site(out.parent, site, explorer if any(r.ok for r in inp.ecos.values()) else None, report_cfg)
+        print(f"[kraw] 발행 보류 {week} · {why['reason']}")
+        return HELD
     print("[3/5] write")
     from .writer import llm_available, make_llm, models, write_report
 
@@ -194,7 +191,7 @@ def run(args) -> int:
     out.mkdir(parents=True, exist_ok=True)
     fs.save(out / "factsheet.json")
     (out / "report.md").write_text(render.sections_to_md(wr.sections), encoding="utf-8")
-    (out / "thesis.json").write_text(json.dumps(wr.thesis, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "thesis.json").write_text(thesis.dump(wr.thesis), encoding="utf-8")
     (out / "verify.json").write_text(json.dumps(vs, ensure_ascii=False, indent=1), encoding="utf-8")
     meta = {"week": week, "data_date": dd.isoformat(), "generated": now.strftime("%Y-%m-%d %H:%M KST"),
             "writer": wm, "critic": cm, "mock_data": bool(args.fake_api), "mock_llm": wm == "mock-llm"}
@@ -208,8 +205,8 @@ def run(args) -> int:
         meta["warnings"].append(fw)
         meta["fetch_failed"] = True
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    hold.clear(out.parent)
     print("[5/5] render")
-    site = Path(args.site) if args.site else SITE
     render.build_site(out.parent, site, explorer, report_cfg)
     print(f"[kraw] 완료 → {out} · {site / 'index.html'}")
     return 0
@@ -348,6 +345,7 @@ def main(argv=None) -> int:
         p.add_argument("--week", default="auto")
         p.add_argument("--date", help="데이터 기준일 YYYY-MM-DD (기본: 실행일 직전 평일)")
         p.add_argument("--mock-llm", action="store_true")
+        p.add_argument("--if-missing", action="store_true", help="이 주 보고서가 이미 있으면 아무것도 하지 않는다(재시도 예약용)")
         p.add_argument("--out")
         p.add_argument("--site")
     d = sub.add_parser("doctor")

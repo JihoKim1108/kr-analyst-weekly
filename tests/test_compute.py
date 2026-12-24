@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from kraw import compute
+from kraw import compute, thesis
 from kraw.factsheet import Fact, FactSheet
 from kraw.schemas import SourceResult
 
@@ -106,7 +106,7 @@ def test_released_this_week_and_thesis():
     prev = FactSheet("2026-W51", "2026-12-18", [Fact("M08", "소비자물가 상승률", 2.1, "%", "2026-10", "ECOS", "macro")])
     th = [{"sector": "x", "stance": "우호", "claim": "물가 안정", "falsify": {"fact_label": "소비자물가 상승률", "op": ">", "threshold": 3}},
           {"sector": "x", "stance": "우호", "claim": "없는 라벨", "falsify": {"fact_label": "없음", "op": "<", "threshold": 0}}]
-    fs, _ = compute.build(_inputs(prev, th))
+    fs, _ = compute.build(_inputs(prev, thesis.parse(th)))
     assert fs.get("M08").released_this_week is True
     t1, t2 = fs.get("T01"), fs.get("T02")
     assert t1.context["triggered"] == "미충족" and t1.context["margin"] == pytest.approx(1.0) and t1.context["data"] == "신규"

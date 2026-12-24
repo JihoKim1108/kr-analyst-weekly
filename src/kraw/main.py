@@ -380,6 +380,10 @@ def main(argv=None) -> int:
             probs = render.check_page(p.read_text(encoding="utf-8"))
             bad += bool(probs)
             print(f"{'FAIL' if probs else 'OK  '} {p.relative_to(site)} {'; '.join(probs)}")
+        if (site / "explore.html").exists():
+            probs = render.check_explorer((site / "explore.html").read_text(encoding="utf-8"))
+            bad += bool(probs)
+            print(f"{'FAIL' if probs else 'OK  '} explore.html {'; '.join(probs)}")
         return 1 if bad else 0
     series_cfg, sectors_cfg, report_cfg = load_cfg()
     explorer = None

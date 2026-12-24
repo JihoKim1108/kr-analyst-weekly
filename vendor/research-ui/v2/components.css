@@ -292,3 +292,85 @@ html.js .ru-fn-list { display: none; }
 .ru-footer a { color: var(--ru-text-2); }
 .ru-footer a:hover { color: var(--ru-text); }
 .ru-footer code { font-size: .92em; }
+
+/* ── v2.1: 휴대폰에서 짧게 읽기 ───────────────────────── */
+/* 목차: 오른쪽에 더 있다는 것을 흐림으로 알린다(ui.js가 data-more를 켠다) */
+.ru-subnav ol[data-more] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+/* 촘촘한 표: 휴대폰에서 한 행을 2~3줄로. 첫 칸이 제목, 나머지는 이름표와 값이 이어진다. ru-opt 열은 휴대폰에서 뺀다. */
+@media (max-width: 640px) {
+  .ru-table-wrap:has(.ru-compact) { border: 1px solid var(--ru-border); background: var(--ru-surface); box-shadow: var(--ru-shadow-sm); overflow: visible; }
+  .ru-table.ru-compact thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ru-table.ru-compact tbody, .ru-table.ru-compact { display: block; }
+  .ru-table.ru-compact tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ru-s3); padding: 10px var(--ru-s4); border-bottom: 1px solid var(--ru-border); }
+  .ru-table.ru-compact tbody tr:last-child { border-bottom: 0; }
+  .ru-table.ru-compact tr[data-more-hidden] { display: none !important; }
+  .ru-table.ru-compact td { display: inline-block; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .ru-table.ru-compact td::before { content: attr(data-label); color: var(--ru-text-2); font-size: var(--ru-fs-12); margin-right: 5px; }
+  .ru-table.ru-compact td:first-child { flex: 1 1 100%; font-weight: 600; font-size: 15px; }
+  .ru-table.ru-compact td:first-child::before, .ru-table.ru-compact td[data-label=""]::before, .ru-table.ru-compact td:not([data-label])::before { content: none; }
+  .ru-table.ru-compact tr:has(td.ru-act) { position: relative; }
+  .ru-table.ru-compact td.ru-act:not(.apt-fav-act) { position: absolute; right: var(--ru-s3); bottom: 6px; }
+  html.js .ru-table:not([data-all]) td.ru-opt, html.js .ru-table:not([data-all]) th.ru-opt { display: none; }
+  .ru-table.ru-compact caption { display: block; padding: var(--ru-s2) var(--ru-s4); }
+}
+/* 결론 → 달라진 점 → 핵심 숫자 */
+.ru-answer { font-size: var(--ru-fs-18); font-weight: 600; line-height: 1.6; margin: 0 0 var(--ru-s3); max-width: var(--ru-prose); }
+.ru-facts { display: flex; flex-wrap: wrap; gap: var(--ru-s2) var(--ru-s5); margin: var(--ru-s3) 0; padding: 0; list-style: none; }
+.ru-facts li { margin: 0; display: grid; gap: 1px; min-width: 0; }
+.ru-facts span { font-size: var(--ru-fs-12); color: var(--ru-text-2); font-weight: 600; }
+.ru-facts b { font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.ru-hub-change { margin: 0; font-size: var(--ru-fs-14); color: var(--ru-text-2); }
+.ru-hub-change b { color: var(--ru-text); }
+/* 홈: 첫 화면에 세 카드의 결론 */
+.hub-head { padding: var(--ru-s5) 0 var(--ru-s4); }
+.hub-head .ru-title { margin: 0; }
+.hub-lede { margin: var(--ru-s2) 0 0; color: var(--ru-text-2); }
+.hub-latest { padding-top: 0; border-top: 0; }
+.ru-hub-card .ru-facts { margin: 0; gap: var(--ru-s2) var(--ru-s4); }
+.ru-hub-card .ru-facts b { font-size: 16px; }
+.ru-hub-card [hidden] { display: none; }
+.hub-rules { padding-left: 1.2em; max-width: var(--ru-prose); }
+.hub-rules li { margin-bottom: var(--ru-s2); }
+@media (max-width: 640px) {
+  .ru-hub-card { gap: var(--ru-s2); padding: var(--ru-s4); }
+  .ru-hub-card .ru-hub-ic, .ru-hub-card .ru-hub-sub { display: none; }
+  .ru-hub-card .ru-latest-title { font-size: 17px; margin: 0; }
+  .ru-hub-foot { padding-top: var(--ru-s2); }
+  .ru-hub-grid { gap: var(--ru-s3); }
+}
+/* 문단 끝에 하나로 묶은 근거 */
+.ru-fn-btn[data-count] { vertical-align: baseline; font-size: var(--ru-fs-12); font-weight: 600; padding: 1px 7px; margin-left: 4px; border: 1px solid var(--ru-border); border-radius: 999px; background: var(--ru-surface); white-space: nowrap; }
+/* 전문용어 첫 등장 풀이 */
+.ru-gloss { color: var(--ru-text-2); font-size: .875em; font-weight: 400; }
+/* 좁은 칸의 숫자 띠: 휴대폰에서는 한 줄에 하나씩 */
+@media (max-width: 640px) {
+  .ru-kpis.ru-kpis-list { display: block; border: 1px solid var(--ru-border); border-radius: var(--ru-radius); background: var(--ru-surface); padding: 0 var(--ru-s4); }
+  .ru-kpis-list .ru-kpi { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--ru-s3); padding: var(--ru-s2) 0; border: 0; border-bottom: 1px solid var(--ru-border); border-radius: 0; box-shadow: none; background: none; }
+  .ru-kpis-list .ru-kpi:last-child { border-bottom: 0; }
+  .ru-kpis-list .ru-kpi-label { align-self: center; font-size: var(--ru-fs-14); }
+  .ru-kpis-list .ru-kpi-value { font-size: 18px; text-align: right; }
+  .ru-kpis-list .ru-kpi-src { margin: 0; }
+  .ru-kpis-list .ru-kpi > :nth-child(3) { text-align: right; grid-column: 2; grid-row: 2; }
+  .ru-kpis-list .ru-kpi > :nth-child(4) { grid-column: 1; grid-row: 2; }
+}
+/* 누르는 범위: 보이는 크기는 그대로 두고 44px까지 넓힌다 */
+.ru-fn-btn { position: relative; }
+.ru-fn-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+@media (max-width: 640px), (pointer: coarse) {
+  .ru-btn, .ru-site-nav a, .ru-theme, .ru-subnav a, .ru-toc a { min-height: 44px; }
+  .ru-theme, .ru-site-nav a, .ru-subnav a { min-width: 44px; justify-content: center; }
+  .ru-toc a { display: flex; align-items: center; }
+  .ru-details > summary { min-height: 48px; }
+  .ru-footer li a, .ru-footer p > a:only-child { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .ru-section { padding: var(--ru-s6) 0; }
+  .ru-report-head { padding: var(--ru-s5) 0 var(--ru-s4); }
+  .ru-footer { margin-top: var(--ru-s6); }
+}
+@media print {
+  .ru-table tr[data-more-hidden] { display: table-row !important; }
+  html.js .ru-table td.ru-opt, html.js .ru-table th.ru-opt { display: table-cell !important; }
+  .ru-more { display: none !important; }
+  .ru-fn-btn[data-count] { display: none !important; }
+}

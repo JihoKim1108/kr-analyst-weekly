@@ -91,6 +91,9 @@ class MockLLM:
         g = {f.id: f for f in self._f("S")}
         out = ["## 섹터 로테이션: 모의 응답"]
         sents = []
+        from .verify import leaders_line
+        if leaders_line(self.fs):
+            sents.append(leaders_line(self.fs))
         if "S01" in g and g["S01"].kind != "missing":
             sents.append(f"코스피는 주간 {_v(g['S01'])}% 움직였다[S01].")
         if "S02" in g:
@@ -132,16 +135,17 @@ class MockLLM:
                        "[해석] 수출 증가는 실적 개선의 필요조건이지만 충분조건은 아니다.")
         out.append("### 매크로 연결\n\n[해석] 수출과 섹터 상대강도가 함께 움직이는지는 이 데이터로 인과를 확인할 수 없다.")
         out.append("### 반증 조건\n\n[전망] 기본 반증 조건을 다음 주에 기계적으로 점검한다.")
-        th = []
-        fd = re.search(r"기본 반증 조건 후보[^:]*: ([^\n]+)", user)
-        for part in (fd.group(1).split("; ") if fd else []):
-            mm = re.match(r"(.+) (<=|>=|<|>) (-?[\d.]+)$", part.strip())
-            if mm:
-                th.append({"claim": f"{name} 시각 {stance}", "fact_label": mm.group(1), "op": mm.group(2), "threshold": float(mm.group(3))})
-        down = stance != "비우호"   # 비우호에서는 더 내릴 곳이 없어 같은 조건을 상향 쪽에 둔다(형식 점검용)
+        th = {}
+        for ko in ("상향", "하향"):
+            fd = re.search(rf"기본 반증 조건 후보\({ko}\): ([^\n]+)", user)
+            th[ko] = []
+            for part in (fd.group(1).split("; ") if fd else []):
+                mm = re.match(r"(.+) (<=|>=|<|>) (-?[\d.]+)$", part.strip())
+                if mm:
+                    th[ko].append({"claim": f"{name} 시각 {stance}", "fact_label": mm.group(1), "op": mm.group(2),
+                                   "threshold": float(mm.group(3)), "keep_reason": "모의 응답"})
         g = {"sector": "semis", "stance": stance, "claim": f"{name} 시각 {stance}",
-             "upgrade": {"logic": "any", "conditions": [] if down else th},
-             "downgrade": {"logic": "any", "conditions": th if down else []}}
+             "upgrade": {"logic": "any", "conditions": th["상향"]}, "downgrade": {"logic": "any", "conditions": th["하향"]}}
         return "\n\n".join(out) + "\n\n```json\n" + json.dumps(g, ensure_ascii=False) + "\n```"
 
     def risk(self):
@@ -161,7 +165,8 @@ class MockLLM:
         g = {f.id: f for f in self.fs.facts}
         b = []
         if g.get("S01") and g["S01"].kind != "missing":
-            b.append(f"- 코스피는 주간 {_v(g['S01'])}% 움직였다[S01].")
+            from .verify import kospi_line
+            b.append("- " + kospi_line(self.fs))
         else:
             b.append("- 업종 데이터는 결측이다.")
         b.append(f"- 국고채 3년은 {_v(g['M02'])}%다[M02]." if g.get("M02") and g["M02"].kind != "missing" else "- 금리 데이터는 결측이다.")

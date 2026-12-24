@@ -10,7 +10,8 @@ from pathlib import Path
 import markdown as mdlib
 from jinja2 import Environment, FileSystemLoader
 
-from . import charts, hold, shell_dom
+from . import calendar as kcal
+from . import charts, hold, reach, shell_dom
 from . import thesis as th_mod
 from .factsheet import Fact, FactSheet
 
@@ -165,6 +166,35 @@ def deep_parts(md: str) -> dict:
     return {"title": head, "stance": stance, "body": body}
 
 
+def reach_text(j: dict | None, d: int, f) -> str:
+    """조건표의 '다음 발표' 칸: 최근 24개월 변동으로 볼 때 닿을 수 있는지."""
+    if j is None:
+        return ""
+    if j["state"] == "met":
+        return "이미 충족"
+    if j["state"] == "unknown":
+        return "변동폭 자료 없음"
+    u = "%p" if f.unit == "%" else f.unit
+    per = {"주": "한 주", "월": "한 달", "분기": "한 분기"}[j["step"]]
+    if j["next"]:
+        return f"가능({per} 최대 {num(j['max1'], d, u)} 움직임)"
+    return f"한 번으로는 어려움({per} 최대 {num(j['max1'], d, u)}, 3개월 최대 {num(j['max3m'], d, u)})"
+
+
+def calendar_vm(fs: FactSheet, meta: dict) -> tuple[list[dict], bool, str]:
+    """(일정, 다음 주요 일정인가, 창의 시작일). 발행일 기준 창이 없던 예전 회차가 빈칸이면 발행일로 다시 고른다."""
+    cal = fs.extras.get("calendar") or {}
+    if cal.get("upcoming"):
+        return cal["upcoming"], False, cal.get("publish_date", "")
+    pub = cal.get("publish_date") or str(meta.get("generated", ""))[:10] or fs.data_date
+    if cal.get("publish_date"):
+        return cal.get("next", []), True, pub
+    from datetime import date as _d
+    src = kcal.load()
+    ev = kcal.upcoming(_d.fromisoformat(pub), src)
+    return (ev, False, pub) if ev else (kcal.following(_d.fromisoformat(pub), src), True, pub)
+
+
 def deep_charts(name: str, ex: dict, fs: FactSheet) -> list[str]:
     out = []
     pb = ex.get("pbr_band")
@@ -179,6 +209,16 @@ def deep_charts(name: str, ex: dict, fs: FactSheet) -> list[str]:
             [{"series": [charts.ser(f"{name} 섹터 PBR", "PBR", "배", 1, pb["labels"], pb["values"])],
               "baseline": charts.flat("중앙값", "중앙", "배", 1, pb["labels"], pb["p50"]),
               "band": (pb["p25"], pb["p75"])}]))
+    br, d16 = ex.get("pbr_bridge"), fs.get("D16")
+    if br and d16 is not None and d16.kind != "missing":
+        c = d16.context
+        way = "내려왔다" if br["to"] < br["from"] else "올라왔다"
+        title = (f"{name} 섹터 PBR은 {br['from_q']} 말 {num(br['from'], 1, '배')}에서 {num(br['to'], 1, '배')}로 {way}. "
+                 f"시가총액은 {num(c['cap_chg_pct'], 1, '%', sign=True)}, 자본총계는 {num(c['equity_chg_pct'], 1, '%', sign=True)} 변했다")
+        out.append(charts.bridge_chart(
+            "chart-pbr-bridge", title, "단위 배 · 로그 비율로 나눠 두 몫을 더하면 전체 변화와 같다",
+            f"자료: KRX 시가총액 ÷ DART 분기말 자본총계(코드 계산), 기준일 {fs.data_date}", "배", 1,
+            [(f"{br['from_q']} 말", br["from"], True), ("시가총액 몫", br["cap"], False), ("자본총계 몫", br["equity"], False), ("현재", br["to"], True)]))
     op = ex.get("opm")
     d7 = fs.get("D07")
     if op and op.get("values") and d7 is not None and d7.kind != "missing":
@@ -300,7 +340,7 @@ def limits(fs: FactSheet, meta: dict) -> list[str]:
     cal = fs.extras.get("calendar") or {}
     for w in cal.get("warnings", []):
         out.append(w.replace(" — ", ". ").rstrip(".") + ".")
-    out.append("시장 예상치(컨센서스)는 무료 공식 출처가 없어 일정 표에 넣지 않는다. 산업통상부 수출입동향·관세청 확정치는 공식 발표 일정표를 찾지 못해 일정 표에 없다.")
+    out.append("시장 예상치(컨센서스)는 무료 공식 출처가 없어 일정 표에 넣지 않는다. 산업통상부 수출입동향·관세청 확정치는 공식 발표 일정표를 찾지 못했고, 국가데이터처의 2027년 보도계획은 아직 공개되지 않아(2026-12-24 확인) 일정 표에 없다.")
     out.append("단가 대용치(수출 금액 ÷ 중량)는 제품 구성 변화에도 움직이며 실제 판가가 아니다.")
     missing = {k: v for k, v in fs.sources.items() if v != "ok"}
     if missing:
@@ -390,7 +430,8 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
             margin = None if f is None or not isinstance(f.value, (int, float)) else abs(f.value - thr)
             d = f.digits if f is not None else 1
             fal.append({"cond": f"{t['falsify']['fact_label']} {t['falsify']['op']} {num(thr, d)}",
-                        "now": fmt(f), "margin": num(margin, d)})
+                        "now": fmt(f), "margin": num(margin, d), "to": th_mod.target(t["stance"], t["direction"]) if t.get("direction") else None,
+                        "keep": t.get("keep_reason", ""), "reach": reach_text(reach.judge(t["falsify"], fs), d, f)})
         stocks = [{**s, "pbr": num(s.get("pbr"), 1, "배"), "per": num(s.get("per"), 1, "배"), "opm": num(s.get("opm"), 1, "%"),
                    "op_yoy": num(s.get("op_yoy"), 1, "%", sign=True), "fn": fn.single(s["fid"])} for s in ex.get("stocks", [])]
         deeps.append({"key": k.split(":")[-1], "title": dp["title"], "stance": dp["stance"],
@@ -398,7 +439,8 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
                       "stocks": stocks, "falsify": fal, "charts": deep_charts(ex.get("name", "섹터"), ex, fs)})
     cal = fs.extras.get("calendar") or {}
     cal_rows = []
-    for e in cal.get("upcoming", []):
+    events, cal_next, cal_from = calendar_vm(fs, meta)
+    for e in events:
         prior = ", ".join(f"{p['label']} {p['display']}({p['as_of']})" for p in e.get("prior", [])) if e.get("prior") else ""
         if not prior:
             ps = []
@@ -425,6 +467,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
         fs=fs, meta=meta, summ=summ, key_points=key_points, concl_html=concl_html, rules_html=rules_html, held=held, kpis=kpis(fs), review=review,
         review_html=review_html, macro=macro, macro_head=macro_head, macro_html=macro_html, flows=flows,
         sector_head=sector_head, sector_html=sector_html, heat=heat, heat_cols=HEAT_COLS, deeps=deeps, cal_rows=cal_rows, cal=cal,
+        cal_next=cal_next, cal_from=cal_from,
         risk_html=risk_html, limits=[fn.html(x).replace("<p>", "").replace("</p>", "") for x in limits(fs, meta)],
         explorer=json.dumps(explorer, ensure_ascii=False) if explorer else None, cfg=cfg, archive=archive, latest=latest,
         base=base, page_url=page_url, summary_text=summary_text, correction=meta.get("correction"), superseded=superseded,

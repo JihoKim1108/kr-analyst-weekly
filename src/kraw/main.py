@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 from . import calendar as kcal
-from . import compute, hold, render, thesis
+from . import compute, hold, reach, render, thesis
 from .factsheet import FactSheet
 from .sources import Http, customs, dart, ecos, krx
 from .verify import summarize
@@ -51,6 +51,12 @@ def previous(week: str, reports_dir: Path = REPORTS) -> tuple[FactSheet | None, 
         return None, []
     p = dirs[-1]
     return FactSheet.load(p / "factsheet.json"), thesis.load(p / "thesis.json")
+
+
+def condition_history(week: str, reports_dir: Path = REPORTS, n: int = 6) -> list[list]:
+    """직전 회차부터 거꾸로 n회의 조건 키. 같은 조건이 몇 회 이어졌는지 셀 때 쓴다."""
+    dirs = sorted((p for p in reports_dir.glob("*-W*") if p.name < week and (p / "thesis.json").exists()), reverse=True)
+    return [[reach.key(t["falsify"]) for t in thesis.flat(thesis.load(p / "thesis.json"))] for p in dirs[:n]]
 
 
 # ───────────────────────── fetch ─────────────────────────
@@ -122,7 +128,7 @@ def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path =
     week = week_of(dd)
     prev_fs, prev_th = previous(week, reports_dir)
     inp = compute.Inputs(series_cfg, sectors_cfg, dd, week, prev=prev_fs, prev_thesis=prev_th,
-                         calendar=kcal.load()["events"])
+                         calendar=kcal.load()["events"], thesis_history=condition_history(week, reports_dir))
     Http.reset()
     failed = fetch_public(inp, log)
     weeks = [dd - timedelta(weeks=i) for i in range(report_cfg["history_weeks"] + 1)]
@@ -155,6 +161,7 @@ def run(args) -> int:
     print("[1/5] fetch")
     inp = fetch_all(series_cfg, sectors_cfg, report_cfg, dd, out.parent)
     inp.week = week
+    inp.publish_date = dd if args.fake_api else now.date()   # 늦게 내거나 다시 낼 때도 앞으로의 일정이 나오게
     print("[2/5] compute")
     fs, explorer = compute.build(inp)
     print(f"  Fact {len(fs.facts)}개 (결측 {sum(f.kind == 'missing' for f in fs.facts)})")

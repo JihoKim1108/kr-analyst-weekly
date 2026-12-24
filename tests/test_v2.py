@@ -40,19 +40,26 @@ def test_calendar_kst_conversion_and_window(tmp_path):
     d = next(e for e in cal["events"] if e["id"] == "d")
     assert d["time_kst"] is None and "발표 시각 미기재" in d["when_ko"]
     ids = [e["id"] for e in kcal.upcoming(date(2026, 12, 4), cal)]
-    assert ids == ["d", "b"]                                                  # (12/4, 12/11], 시간순
+    assert ids == ["d", "b"]                                                  # 발행일 12/4부터 7일, 시간순
+    assert [e["id"] for e in kcal.upcoming(date(2026, 12, 16), cal)] == ["a"]   # 발행일 당일 일정도 넣는다
+    assert kcal.upcoming(date(2026, 12, 24), cal) == [] and [e["id"] for e in kcal.following(date(2026, 12, 24), cal)] == ["c"]
     assert [e["id"] for e in kcal.upcoming(date(2026, 12, 11), cal)] == ["a"]
 
 
 def test_calendar_horizon_warning_per_scope(tmp_path):
     cal = _cal(tmp_path)
     w = kcal.horizon_warning(date(2026, 12, 6), cal)
-    assert len(w) == 1 and w[0].startswith("국내") and "2026-12-16" in w[0]   # 미국은 2027-04까지 있어 경고 없음
+    # 기관별로 본다: BLS는 2027-04까지 있어 경고 없음. 연준·국가데이터처는 60일 안에 끝난다
+    assert [x.split(" 일정")[0] for x in w] == ["미국 연준", "국내 국가데이터처"] and "2026-12-16" in w[1]
 
 
 def test_real_calendar_file_is_official_only():
     cal = kcal.load()
-    assert cal["checked_on"] == "2026-12-06"
+    assert cal["checked_on"] == "2026-12-24"
+    bok = [e["date_kst"] for e in cal["events"] if e["id"].startswith("bok-2027")]
+    assert bok == ["2027-01-14", "2027-02-25", "2027-04-09", "2027-05-27", "2027-07-15", "2027-08-26", "2027-10-15", "2027-11-25"]
+    w = kcal.horizon_warning(date(2026, 12, 24), cal)      # 한국은행 2027년 일정이 있어도 국가데이터처 빈자리는 알린다
+    assert len(w) == 1 and "국가데이터처" in w[0]
     for e in cal["events"]:
         assert e["source_url"].startswith(("https://www.bok.or.kr/", "https://mods.go.kr/", "https://www.bls.gov/",
                                            "https://www.federalreserve.gov/")), e["id"]

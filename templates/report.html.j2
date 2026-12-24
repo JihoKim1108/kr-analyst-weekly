@@ -105,15 +105,16 @@
   {% endfor %}</tbody></table></div>
   <p class="ru-small ru-muted">시가총액(KRX)과 DART 분기 재무(연결 우선)로 계산합니다. PBR은 최근 분기말 자본총계 기준입니다. PER은 최근 4개 분기 순이익 합 기준이라 이익 정점에서 낮아지는 경향이 있어 보조 지표로만 씁니다. 적자·자본잠식이면 —.</p>{% endif %}
   {% if d.falsify %}<h3>반증 조건(다음 주부터 코드가 점검)</h3>
-  <div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>조건</th><th class="num">현재</th><th class="num">여유</th></tr></thead><tbody>
-  {% for f in d.falsify %}<tr><td>{{ f.cond }}</td><td class="num" data-label="현재">{{ f.now }}</td><td class="num" data-label="여유">{{ f.margin }}</td></tr>{% endfor %}
+  <div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>조건</th><th class="num">현재</th><th class="num">거리</th>{% if d.falsify[0].reach %}<th>다음 발표에 닿을 수 있나</th>{% endif %}</tr></thead><tbody>
+  {% for f in d.falsify %}<tr><td>{{ f.cond }}{% if f.to %} <span class="ru-tag">{{ f.to }} 검토</span>{% endif %}{% if f.keep %}<br><span class="ru-small ru-muted">유지 이유: {{ f.keep }}</span>{% endif %}</td><td class="num" data-label="현재">{{ f.now }}</td><td class="num" data-label="거리">{{ f.margin }}</td>{% if f.reach %}<td data-label="다음 발표">{{ f.reach }}</td>{% endif %}</tr>{% endfor %}
   </tbody></table></div>{% endif %}
 </section>
 {% endfor %}
 
 <section class="ru-section kr-sec" id="sec-calendar">
   <h2 class="ru-h2">다음 주 일정</h2>
-  <p class="ru-section-lead">공식 일정표(한국은행 금융통화위원회, 국가데이터처 보도계획, 미국 연준·BLS)에서 코드가 데이터 기준일 다음 날부터 7일 안의 일정을 고릅니다. 시장 예상치는 싣지 않습니다. 공식 일정표에 발표 시각이 없는 미국 일정(FOMC 결정문 등)은 한국 날짜를 단정할 수 없어 미국 동부 날짜로 적습니다.</p>
+  <p class="ru-section-lead">공식 일정표(한국은행 금융통화위원회, 국가데이터처 보도계획, 미국 연준·BLS)에서 코드가 {% if cal_from %}발행일({{ cal_from }})부터{% else %}데이터 기준일 다음 날부터{% endif %} 7일 안의 일정을 고릅니다. 시장 예상치는 싣지 않습니다. 공식 일정표에 발표 시각이 없는 미국 일정(FOMC 결정문 등)은 한국 날짜를 단정할 수 없어 미국 동부 날짜로 적습니다.</p>
+  {% if cal_next and cal_rows %}<p><strong>7일 안에는 공식 발표가 없습니다.</strong> 다음 주요 일정은 아래와 같습니다.</p>{% endif %}
   {% if cal_rows %}<div class="ru-table-wrap"><table class="ru-table ru-stack"><thead><tr><th>일시(한국 시각)</th><th>이벤트</th><th>구분</th><th>관련 지표 직전 값</th><th>출처</th></tr></thead><tbody>
   {% for e in cal_rows %}<tr><td class="kr-when">{{ e.when }}</td><td data-label="이벤트">{{ e.event }}{% if e.note %}<br><span class="ru-small ru-muted">{{ e.note }}</span>{% endif %}</td><td data-label="구분">{{ e.scope }}</td><td data-label="직전 값">{{ e.prior }}</td><td data-label="출처"><a href="{{ e.src }}" rel="noopener">공식 일정</a></td></tr>
   {% endfor %}</tbody></table></div>

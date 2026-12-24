@@ -40,9 +40,13 @@ deep:
   - key: semis
     name: 반도체
     export_hs: {total: "8542", detail: "854232", detail_name: 메모리}
+    # 기본 반증 조건 후보(K-019). 임계값 근거는 docs/DECISIONS.md. 이미 충족됐거나 24개월 변동으로 닿을 수 없는 후보는 코드가 그 회차에서 뺀다.
     falsify_defaults:
-      - {fact_label: "메모리(HS 854232) 수출 증가율", op: "<", threshold: 0}
-      - {fact_label: "반도체 바스켓 3개월 상대수익률", op: "<", threshold: 0}
+      - {direction: downgrade, fact_label: "메모리 수출 증가율의 직전 3개월 평균 대비 차이", op: "<", threshold: -20, claim: 메모리 수출 증가세가 꺾였다}
+      - {direction: downgrade, fact_label: "메모리 단가 대용치 증가율 연속 하락 기간", op: ">=", threshold: 2, claim: 중량당 수출 금액의 증가세가 이어서 약해졌다}
+      - {direction: upgrade, fact_label: "반도체 바스켓 1개월 상대수익률", op: ">", threshold: 3, claim: 바스켓이 코스피를 다시 앞서기 시작했다}
+      - {direction: upgrade, fact_label: "반도체 바스켓 3개월 상대수익률", op: ">", threshold: 0, claim: 바스켓의 중기 상대 부진이 끝났다}
+      - {direction: downgrade, fact_label: "반도체 바스켓 3개월 상대수익률", op: "<", threshold: 0, claim: 바스켓이 코스피에 뒤지기 시작했다}
     stocks:
       # 종목코드는 공개 정보 기준 후보. KRX 응답(ISU_SRT_CD)과 DART corpCode.xml로 doctor가 상장 여부를 확인한다.
       - {code: "005930", name: 삼성전자, verified: false}

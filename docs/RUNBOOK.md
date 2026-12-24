@@ -17,7 +17,7 @@ python -m kraw check-site              # site/ 검사
    - 국가데이터처 보도계획: https://mods.go.kr/newsPln.es?mid=a10305000000 (소비자물가동향·고용동향·산업활동동향, 시각 KST)
    - 미국 FOMC·CPI·고용: us-market-council `config/calendar.yaml`과 같은 공식 출처. ET로 적고 KST는 코드가 변환한다.
    - 항목: `id`, `date_kst`/`time_kst`(국내) 또는 `date_et`/`time_et`(미국), `event_ko`, `category`, `scope`(국내|미국), `related_anchor_ids`(Fact ID), `period`(월간 지표의 기준 월), `source_url`. 확인일을 `checked_on`에 적는다.
-   - 2026-12-06 현재 2027년 국내 일정은 미공개라 2026-12-31까지만 있다.
+   - 2026-12-24 확인: 한국은행 2027년 일정은 반영했다. 국가데이터처 2027년 보도계획은 미공개라 2026-12-31까지만 있다. 공개되면 추가한다.
 2. **디자인 시스템 갱신** — 허브 `assets/research-ui/v2`를 고친 뒤 `scripts/build_manifest.py`를 돌리고, 이 리포의 `vendor/research-ui/v2`로 복사해 `python scripts/check_ui_sync.py`가 OK인지 본다.
 3. **ECOS 수급 계열(901Y055)** — 월간이며 보통 다음다음 달 초에 갱신된다. doctor가 ECOS 코드 응답을 매월 점검한다.
 

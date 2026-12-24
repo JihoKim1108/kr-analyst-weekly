@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from datetime import date
 
-from . import thesis
+from . import reach, thesis
 from .factsheet import FactSheet
 
 ID_RE = re.compile(r"\[([MSDTFE]\d{2})\]")
@@ -209,8 +209,72 @@ def strip_internal(text: str) -> str:
     return "\n".join("" if INTERNAL_RE.search(ln) else ln for ln in text.splitlines())
 
 
-def check_section(name: str, text: str, fs: FactSheet, cfg: dict) -> SectionCheck:
+# ───────────── 큰 그림 검사(K-020) ─────────────
+NEC_RE = re.compile(r"충분\s*조건")
+
+
+def _num_text(v: float, d: int, unit: str) -> str:
+    return ("−" if v < 0 else "") + f"{abs(v):,.{d}f}{unit}"
+
+
+def kospi_line(fs: FactSheet) -> str:
+    """요약에 반드시 들어갈 코스피 1주·3개월·연초 이후 수익률 문장."""
+    f = fs.get("S01")
+    if f is None or f.kind == "missing":
+        return ""
+    parts = [f"{lab} {_num_text(v, f.digits, '%')}" for lab, v in (("1주", f.value), ("3개월", f.context.get("3m")), ("연초 이후", f.context.get("ytd"))) if v is not None]
+    return f"코스피 수익률은 {', '.join(parts)}다[S01]."
+
+
+def leaders_line(fs: FactSheet) -> str:
+    """섹터 문단에 반드시 들어갈 주간 수익률 1위·최하위 업종 문장."""
+    a, b = fs.get("S05"), fs.get("S06")
+    if a is None or b is None or "missing" in (a.kind, b.kind):
+        return ""
+    return (f"주간 수익률 1위 업종은 {a.context['name']}({_num_text(a.value, 1, '%')}), "
+            f"최하위 업종은 {b.context['name']}({_num_text(b.value, 1, '%')})다[S05][S06].")
+
+
+def big_picture_issues(name: str, text: str, fs: FactSheet) -> list[dict]:
+    if name == "summary" and (line := kospi_line(fs)):
+        f, toks = fs.get("S01"), []
+        for s in sentences(text):
+            if "S01" in ID_RE.findall(s):
+                toks += [t for t, _ in _numbers(s)]
+        want = [v for v in (f.value, f.context.get("3m"), f.context.get("ytd")) if v is not None]
+        if not all(round(v, f.digits) == 0 or any(_matches(t, [v]) for t in toks) for v in want):
+            return [{"type": "missing_market", "sentence": "", "detail": "요약에 코스피 1주·3개월·연초 이후 수익률(S01)이 함께 없음", "insert": line}]
+    if name == "sector" and (line := leaders_line(fs)):
+        body = [s for s in sentences(text) if not s.startswith("#")]
+        miss = [fid for fid in ("S05", "S06") if not any(fs.get(fid).context["name"] in s and fid in ID_RE.findall(s) for s in body)]
+        if miss:
+            return [{"type": "missing_leaders", "sentence": "", "detail": f"주간 수익률 1위·최하위 업종({', '.join(miss)})이 본문에 없음", "insert": line}]
+    return []
+
+
+def nec_suff_issues(text: str, used: int) -> list[dict]:
+    """'필요조건 … 충분조건' 문형은 보고서 전체에서 1회까지(used = 앞 섹션에서 쓴 횟수)."""
+    hits = [s for s in sentences(text) if NEC_RE.search(s)]
+    return [{"type": "nec_suff", "sentence": s, "detail": "'필요조건·충분조건' 문형은 보고서 전체에서 1회까지"} for s in hits[max(0, 1 - used):]]
+
+
+def insert_required(text: str, line: str) -> str:
+    """빠진 필수 문장을 첫 본문 문단(목록이면 첫 항목)의 맨 앞에 넣는다."""
+    out, done = [], False
+    for ln in text.splitlines():
+        if not done and ln.strip() and not ln.startswith("#"):
+            m = re.match(r"^((?:[-*]\s+)?(?:\[(?:관찰|해석|전망|주식 함의)\]\s*)?)(.*)$", ln)
+            ln, done = m.group(1) + line + " " + m.group(2), True
+        out.append(ln)
+    return "\n".join(out) if done else text.rstrip() + "\n\n[관찰] " + line
+
+
+def check_section(name: str, text: str, fs: FactSheet, cfg: dict, nec_used: int = 0) -> SectionCheck:
     res = SectionCheck(name)
+    res.issues += big_picture_issues(name, text, fs)
+    res.issues += nec_suff_issues(text, nec_used)
+    if name.startswith("deep"):
+        res.issues += reach.group_issues(fs.extras.get("thesis") or [], fs)
     res.issues += internal_issues(text)
     prev = name == "review"
     res.issues += thesis.logic_issues(text, fs.extras.get("prev_thesis" if prev else "thesis") or [], fs, sentences, prev=prev)
@@ -246,7 +310,8 @@ def check_section(name: str, text: str, fs: FactSheet, cfg: dict) -> SectionChec
     if limit and len(body) > limit:
         res.issues.append({"type": "too_long", "sentence": "", "detail": f"{len(body)}자 > 상한 {limit}자"})
     if name == "sector":
-        n = len([s for s in sentences(text) if not s.startswith("#")])
+        own = leaders_line(fs)    # 코드가 넣은 필수 문장은 세지 않는다
+        n = len([s for s in sentences(text) if not s.startswith("#") and (not own or own not in s)])
         if n > cfg.get("sector_max_sentences", 5):
             res.issues.append({"type": "too_many_sentences", "sentence": "", "detail": f"{n}문장 > 5문장"})
     return res
@@ -269,7 +334,7 @@ def summarize(checks: list[SectionCheck]) -> dict:
 
 # ───────────── 결정적 대체 문장: 재작성 후에도 남은 문장 단위 문제 ─────────────
 SENTENCE_ISSUES = {"unknown_id", "number_mismatch", "unsupported_number", "threshold_without_id", "timing",
-                   "style", "per_primary", "internal_text", "logic_mismatch"}
+                   "style", "per_primary", "internal_text", "logic_mismatch", "nec_suff"}
 
 
 def _fmt_fact(f) -> str:

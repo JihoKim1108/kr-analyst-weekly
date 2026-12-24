@@ -78,7 +78,8 @@ def flat(groups: list[dict]) -> list[dict]:
                [(d, g[d]["logic"], c) for d in DIRECTIONS for c in g[d]["conditions"]]
         for d, logic, c in rows:
             out.append({"sector": g["sector"], "stance": g["stance"], "claim": c["claim"] or g["claim"], "direction": d,
-                        "logic": logic, "falsify": {k: c[k] for k in ("fact_label", "op", "threshold")}})
+                        "logic": logic, "falsify": {k: c[k] for k in ("fact_label", "op", "threshold")},
+                        **({"keep_reason": c["keep_reason"]} if c.get("keep_reason") else {})})
     return out
 
 

@@ -220,3 +220,35 @@ def ser(label: str, short: str, unit: str, decimals: int, labels: list[str], val
 def flat(label: str, short: str, unit: str, decimals: int, labels: list[str], value: float) -> dict:
     """기준선(중앙값 등): 처음과 끝 두 점."""
     return ser(label, short, unit, decimals, [labels[0], labels[-1]], [value, value]) if labels else ser(label, short, unit, decimals, [], [])
+
+
+def bridge_chart(chart_id: str, title: str, sub: str, src: str, unit: str, decimals: int, steps: list[tuple[str, float, bool]]) -> str:
+    """시작 → 몫들 → 끝을 잇는 막대. steps: (이름, 값, 합계 막대인가). 몫 막대는 앞 막대의 끝에서 이어진다."""
+    spans, cur = [], 0.0
+    for name, v, total in steps:
+        spans.append((name, v, total, 0.0 if total else cur, v if total else cur + v))
+        cur = v if total else cur + v
+    vals = [x for s in spans for x in s[3:5]] + [0.0]
+    ticks = nice_ticks(min(vals), max(vals))
+    lo, hi = min(min(vals), ticks[0]), max(max(vals), ticks[-1])
+
+    def y(v: float) -> float:
+        return PAD_T + 8 + (PANEL_H - PAD_T - PAD_B - 8) * (1 - (v - lo) / ((hi - lo) or 1))
+
+    right = W - 16
+    bw = (right - PAD_L) / len(spans)
+    body = ['<g class="grid">' + "".join(f'<line x1="{PAD_L}" x2="{right}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>' for t in ticks) + "</g>",
+            '<g class="axis">' + "".join(f'<text x="{PAD_L - 6}" y="{y(t) + 4:.1f}" text-anchor="end">{_tick(t)}</text>' for t in ticks) + "</g>"]
+    names, rows, tips = [], [], []
+    for i, (name, v, total, a, b) in enumerate(spans):
+        x = PAD_L + i * bw + bw * 0.2
+        text = ("+" if not total and v > 0 and round(v, decimals) else "") + fmt_value(v, unit, decimals)
+        cls = "bar-total" if total else ("bar-up" if v >= 0 else "bar-down")
+        body.append(f'<rect class="{cls}" x="{x:.1f}" y="{y(max(a, b)):.1f}" width="{bw * 0.6:.1f}" height="{max(y(min(a, b)) - y(max(a, b)), 1):.1f}"/>')
+        body.append(f'<text class="lab lab1" x="{x + bw * 0.3:.1f}" y="{y(max(a, b)) - 5:.1f}" text-anchor="middle">{text}</text>')
+        names.append(f'<text x="{x + bw * 0.3:.1f}" y="{PANEL_H + 6}" text-anchor="middle">{html.escape(name)}</text>')
+        rows.append(f"<tr><td>{html.escape(name)}</td><td>—</td><td>{text}</td></tr>")
+        tips.append({"x": round(x + bw * 0.3, 1), "t": name, "r": [[name, text]]})
+    body.append('<g class="axis">' + "".join(names) + "</g>")
+    desc = "; ".join(f"{r['t']} {r['r'][0][1]}" for r in tips)
+    return _wrap(chart_id, title, sub, src, PANEL_H + 18, "".join(body), desc, rows, tips, PANEL_H - PAD_B)

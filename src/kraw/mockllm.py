@@ -137,9 +137,12 @@ class MockLLM:
         for part in (fd.group(1).split("; ") if fd else []):
             mm = re.match(r"(.+) (<=|>=|<|>) (-?[\d.]+)$", part.strip())
             if mm:
-                th.append({"sector": "semis", "stance": stance, "claim": f"{name} 시각 {stance}",
-                           "falsify": {"fact_label": mm.group(1), "op": mm.group(2), "threshold": float(mm.group(3))}})
-        return "\n\n".join(out) + "\n\n```json\n" + json.dumps(th, ensure_ascii=False) + "\n```"
+                th.append({"claim": f"{name} 시각 {stance}", "fact_label": mm.group(1), "op": mm.group(2), "threshold": float(mm.group(3))})
+        down = stance != "비우호"   # 비우호에서는 더 내릴 곳이 없어 같은 조건을 상향 쪽에 둔다(형식 점검용)
+        g = {"sector": "semis", "stance": stance, "claim": f"{name} 시각 {stance}",
+             "upgrade": {"logic": "any", "conditions": [] if down else th},
+             "downgrade": {"logic": "any", "conditions": th if down else []}}
+        return "\n\n".join(out) + "\n\n```json\n" + json.dumps(g, ensure_ascii=False) + "\n```"
 
     def risk(self):
         g = {f.id: f for f in self.fs.facts}

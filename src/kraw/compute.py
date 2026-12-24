@@ -11,6 +11,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+from . import thesis
 from .factsheet import Fact, FactSheet
 from .schemas import SourceResult
 
@@ -30,7 +31,7 @@ class Inputs:
     krx_stk: SourceResult | None = None  # long: date, code, name, close, mktcap
     dart: SourceResult | None = None  # stock, period, revenue, op, ni, equity
     prev: FactSheet | None = None
-    prev_thesis: list[dict] = field(default_factory=list)
+    prev_thesis: list[dict] = field(default_factory=list)  # thesis.load 결과(v1·v2)
     calendar: list[dict] = field(default_factory=list)  # config/calendar.yaml events (발표 일정 포함)
     flows: dict[str, SourceResult] = field(default_factory=dict)  # Fact ID → ECOS 901Y055 월간 순매수(백만원)
 
@@ -566,7 +567,8 @@ def _sum_multiple(caps_row: pd.Series, fin: pd.DataFrame, col: str, q: pd.Period
 
 
 def thesis_facts(fs: FactSheet, inp: Inputs) -> None:
-    for i, th in enumerate(inp.prev_thesis, start=1):
+    fs.extras["prev_thesis"] = inp.prev_thesis
+    for i, th in enumerate(thesis.flat(inp.prev_thesis), start=1):
         fl = th.get("falsify", {})
         f = fs.by_label(fl.get("fact_label", ""))
         thr, op = fl.get("threshold"), fl.get("op", "<")
@@ -585,7 +587,8 @@ def thesis_facts(fs: FactSheet, inp: Inputs) -> None:
                     context={"condition": f"{fl['fact_label']} {op} {thr:g}", "threshold": thr,
                              "margin": abs(f.value - thr), "triggered": "충족(판단 재검토)" if hit else "미충족",
                              "data": "신규" if fresh else "새 데이터 없음",
-                             "stance": th.get("stance"), "fact": f.id}))
+                             "stance": th.get("stance"), "fact": f.id,
+                             **({"direction": f"{thesis.target(th['stance'], th['direction'])} 검토"} if th.get("direction") else {})}))
 
 
 def calendar_facts(fs: FactSheet, inp: Inputs) -> None:

@@ -10,7 +10,8 @@ from pathlib import Path
 import markdown as mdlib
 from jinja2 import Environment, FileSystemLoader
 
-from . import shell_dom, charts
+from . import charts, hold, shell_dom
+from . import thesis as th_mod
 from .factsheet import Fact, FactSheet
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -145,7 +146,8 @@ def summary_parts(md: str) -> dict:
     title = next((x[2:].strip() for x in lines if x.startswith("# ")), "주간 전략")
     bullets = [x[2:].strip() for x in lines if x.startswith("- ")]
     concl = next((x.split(":", 1)[1].strip() for x in lines if x.startswith("결론")), "")
-    return {"title": title, "bullets": bullets, "concl": concl}
+    rules = [x.split(":", 1)[1].strip() for x in lines if x.startswith("조건:")]   # 코드가 thesis 구조로 만든 문장
+    return {"title": title, "bullets": bullets, "concl": concl, "rules": rules}
 
 
 def plain(md: str) -> str:
@@ -347,15 +349,16 @@ def tidy_plain(text: str) -> str:
 
 
 def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[dict], latest: bool,
-               base: str = "", page_url: str = "", superseded: dict | None = None) -> str:
+               base: str = "", page_url: str = "", superseded: dict | None = None, held: dict | None = None) -> str:
     fs = FactSheet.load(week_dir / "factsheet.json")
     secs = md_to_sections((week_dir / "report.md").read_text(encoding="utf-8"))
     vr = json.loads((week_dir / "verify.json").read_text(encoding="utf-8"))
     meta = json.loads((week_dir / "meta.json").read_text(encoding="utf-8"))
-    thesis = json.loads((week_dir / "thesis.json").read_text(encoding="utf-8"))
+    thesis = th_mod.flat(th_mod.load(week_dir / "thesis.json"))
     fn = Footnotes(fs)
     summ = summary_parts(secs.get("summary", ""))
     concl_html = fn.inline(summ["concl"]) if summ["concl"] else ""   # 각주 번호는 화면 순서대로
+    rules_html = [fn.inline(x) for x in summ["rules"]]
     key_points = [fn.inline(b) for b in summ["bullets"]]
     review = [{"claim": f.label.split(": ", 1)[-1], "cond": f.context.get("condition", ""), "now": fmt(f),
                "res": f.context.get("triggered") or f.context.get("status", ""), "data": f.context.get("data", ""),
@@ -409,7 +412,8 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
     risk_head, risk_body = split_heading(secs.get("risk", ""), SECTION_TITLES["risk"])
     risk_html = fn.html(risk_body)
     summary_text = tidy_plain("\n".join([summ["title"]] + [f"- {plain(b)}" for b in summ["bullets"]] +
-                             ([f"결론: {plain(summ['concl'])}"] if summ["concl"] else []) + [page_url or SITE_URL]))
+                             ([f"결론: {plain(summ['concl'])}"] if summ["concl"] else []) +
+                             [f"조건: {plain(x)}" for x in summ["rules"]] + [page_url or SITE_URL]))
     sources = ("<ul><li>한국거래소 KRX OPEN API(업종지수·종목 시가총액, 가공값만 게시)</li><li>한국은행 ECOS(금리·환율·물가·경기, "
                "투자자별 주식거래는 한국거래소 작성 자료의 ECOS 재수록본)</li><li>관세청 수출입 무역통계(공공데이터포털)</li>"
                "<li>금융감독원 DART(분기 재무)</li><li>일정: 한국은행 금융통화위원회·국가데이터처 보도계획·미국 연준·BLS 공식 일정표</li></ul>"
@@ -418,7 +422,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
            f"비평 {html.escape(meta['critic'])}</p><p>검증(코드): 숫자 대조 {vr['numbers_ok']}/{vr['numbers_checked']} · "
            f"시점 대조 · 문체 검사 · 재작성 후에도 남은 문장은 Fact 기반 문장으로 대체</p>")
     return tidy_text(_env().get_template("report.html.j2").render(
-        fs=fs, meta=meta, summ=summ, key_points=key_points, concl_html=concl_html, kpis=kpis(fs), review=review,
+        fs=fs, meta=meta, summ=summ, key_points=key_points, concl_html=concl_html, rules_html=rules_html, held=held, kpis=kpis(fs), review=review,
         review_html=review_html, macro=macro, macro_head=macro_head, macro_html=macro_html, flows=flows,
         sector_head=sector_head, sector_html=sector_html, heat=heat, heat_cols=HEAT_COLS, deeps=deeps, cal_rows=cal_rows, cal=cal,
         risk_html=risk_html, limits=[fn.html(x).replace("<p>", "").replace("</p>", "") for x in limits(fs, meta)],
@@ -431,14 +435,15 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
     ))
 
 
-def latest_json(week_dir: Path) -> dict:
+def latest_json(week_dir: Path, held: dict | None = None) -> dict:
     meta = json.loads((week_dir / "meta.json").read_text(encoding="utf-8"))
     s = summary_parts(md_to_sections((week_dir / "report.md").read_text(encoding="utf-8")).get("summary", ""))
     mock = meta.get("mock_data") or meta.get("mock_llm")
     title = html.unescape(s["title"]) + (" — 테스트 데이터(mock), 공개용 아님" if mock else "")
     return {"title": title, "date": meta["data_date"], "label": f"한국 주간 전략 · {week_dir.name}",
             "summary": plain(s["concl"]) if s["concl"] else "", "url": SITE_URL,
-            "corrected": bool(meta.get("correction"))}
+            "published": meta["generated"][:10], "corrected": bool(meta.get("correction")),
+            **({"hold": {"week": held["week"], "reason": held["reason"], "at": held["at"]}} if held else {})}
 
 
 def _archive_entry(p: Path, superseded_of: str | None = None) -> dict:
@@ -461,6 +466,7 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
     # 정정 전 버전: reports/_superseded/<주>-v<n>/ (정정 재발행 때 원본을 옮겨 둔 것)
     old = sorted((p for p in (reports_dir / "_superseded").glob("*-W*-v*") if (p / "report.md").exists()), reverse=True) \
         if (reports_dir / "_superseded").exists() else []
+    held = hold.active(reports_dir, weeks[0].name if weeks else None)
     archive = []
     for p in weeks:
         archive.append(_archive_entry(p))
@@ -471,9 +477,9 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
         sub = build_page(p, None, cfg, archive, latest=False, base="../", page_url=f"{SITE_URL}w/{p.name}.html")
         (site / "w" / f"{p.name}.html").write_text(sub, encoding="utf-8")
         if i == 0:
-            page = build_page(p, explorer, cfg, archive, latest=True, base="", page_url=SITE_URL)
+            page = build_page(p, explorer, cfg, archive, latest=True, base="", page_url=SITE_URL, held=held)
             (site / "index.html").write_text(page, encoding="utf-8")
-            (site / "latest.json").write_text(json.dumps(latest_json(p), ensure_ascii=False, indent=1), encoding="utf-8")
+            (site / "latest.json").write_text(json.dumps(latest_json(p, held), ensure_ascii=False, indent=1), encoding="utf-8")
     for o in old:
         current = o.name.rsplit("-v", 1)[0]
         sup = {"current": f"../w/{current}.html", "week": current}
@@ -512,6 +518,10 @@ def check_page(page: str) -> list[str]:
         problems.append("ASCII hyphen used as minus sign in visible text")
     if shell_dom.skeleton(page) != shell_skeleton():
         problems.append("site header/footer structure differs from the shared research-ui partials (RV-16)")
+    if 'id="superseded"' not in page:
+        from .verify import INTERNAL_RE
+        if m := INTERNAL_RE.search(vis):
+            problems.append(f"internal text on page: {m.group(0)}")
     if 'id="superseded"' not in page:          # 정정 전 보존본은 원문 그대로 두므로 문체 검사 대상이 아니다
         problems += style_page_problems(page)
     return problems

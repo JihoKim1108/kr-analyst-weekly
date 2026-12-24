@@ -21,8 +21,20 @@ sector_max_sentences: 5
 history_weeks: 56            # 52주 z-score + 4주 상대수익률
 valuation_history_years: 10  # 심층 섹터 PBR/PER 분포 기간(분기 말 시점)
 
-# 핵심 소스: 이 중 2개 이상 동시 실패 시 발행 중단
-critical_sources: [ecos, krx]
+# 발행 보류 기준: 핵심 지표가 max_missing개 이상 비거나 sources 중 하나가 통째로 실패하면
+# 새 회차를 내지 않고 직전 회차를 유지한다(사이트에 지연 사유 표시, Issue 생성, 몇 시간 뒤 자동 재시도).
+publish_gate:
+  max_missing: 2
+  sources: [ecos, customs, krx, dart]
+  core:
+    - {fact: M01, name: 기준금리}
+    - {fact: M02, name: 국고채 3년}
+    - {fact: M03, name: 국고채 10년}
+    - {fact: M05, name: 원/달러}
+    - {fact: M08, name: 소비자물가}
+    - {fact: M13, name: 반도체 수출}
+    - {fact: F01, name: 외국인 수급}
+    - {fact: S01, name: 코스피}
 
 forbidden_words: [목표주가, 목표 주가, 매수, 매도, 확실히, 반드시 오를, 반드시 내릴, 추천 종목, 강력 추천]
 

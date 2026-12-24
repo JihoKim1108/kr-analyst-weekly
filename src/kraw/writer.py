@@ -7,8 +7,9 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import thesis
 from .factsheet import FactSheet
-from .verify import SectionCheck, apply_fallbacks, basis_paragraph, check_section
+from .verify import SectionCheck, apply_fallbacks, basis_paragraph, check_section, strip_internal
 
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 SECTION_PREFIXES = {"review": "T", "macro": "M", "sector": "S", "deep": "MDS", "risk": "MSDT"}
@@ -97,7 +98,7 @@ def llm_available() -> str | None:
 @dataclass
 class WriteResult:
     sections: dict[str, str] = field(default_factory=dict)  # key → markdown
-    thesis: list[dict] = field(default_factory=list)
+    thesis: list[dict] = field(default_factory=list)  # thesis.parse_group 꼴
     checks: list[SectionCheck] = field(default_factory=list)
     critic_applied: int = 0
     log: list[str] = field(default_factory=list)
@@ -112,16 +113,16 @@ def _prompt(name: str, **kw) -> str:
 
 
 def extract_thesis(md: str) -> tuple[str, list[dict]]:
-    m = re.search(r"```json\s*(\[.*?\])\s*```", md, re.S)
+    """심층 본문 뒤의 JSON 블록 → (본문, 판단 목록). 형식이 틀리면 빈 목록."""
+    m = re.search(r"```json\s*([\[{].*?[\]}])\s*```", md, re.S)
     if not m:
         return md.strip(), []
     try:
-        th = json.loads(m.group(1))
+        raw = json.loads(m.group(1))
     except json.JSONDecodeError:
-        th = []
-    ok = [t for t in th if isinstance(t, dict) and isinstance(t.get("falsify"), dict)
-          and {"fact_label", "op", "threshold"} <= set(t["falsify"])]
-    return (md[: m.start()] + md[m.end():]).strip(), ok
+        raw = {}
+    raw = raw if isinstance(raw, list) else [raw]
+    return (md[: m.start()] + md[m.end():]).strip(), [g for g in map(thesis.parse_group, raw) if g]
 
 
 def parse_issues(text: str) -> list[dict]:
@@ -143,11 +144,35 @@ def write_report(fs: FactSheet, cfg: dict, sectors_cfg: dict, writer, critic) ->
         plan.append((f"deep:{d['key']}", _prompt("section_deep", sector_name=d["name"], sector_key=d["key"], falsify_defaults=fd)))
     plan.append(("risk", _prompt("section_risk")))
     for key, instr in plan:
+        if key == "risk":
+            instr += _rules_note(res.thesis, fs)
         res.sections[key] = _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res)
+        if key.startswith("deep"):
+            fs.extras["thesis"] = res.thesis   # 이후 섹션의 결합어 검사와 렌더가 쓴다
     body = "\n\n".join(res.sections.values())
-    instr = _prompt("section_summary") + "\n\n# 다른 섹션 본문\n" + body
+    instr = _prompt("section_summary") + _rules_note(res.thesis, fs) + "\n\n# 다른 섹션 본문\n" + body
     res.sections = {"summary": _write_one("summary", instr, fs, cfg, writer, critic, sys_w, sys_c, res), **res.sections}
+    insert_rules(res, fs)
     return res
+
+
+def _rules_note(groups: list[dict], fs: FactSheet) -> str:
+    lines = thesis.rule_lines(groups, fs)
+    return "\n\n# 시각이 바뀌는 조건(코드가 구조에서 만든 문장. 코드가 본문에 붙이므로 다시 풀어 쓰지 않는다)\n" + "\n".join(f"- {x}" for x in lines) if lines else ""
+
+
+def insert_rules(res: WriteResult, fs: FactSheet) -> None:
+    """조건 문장은 LLM이 아니라 구조(thesis)에서 만들어 결론·점검·심층·체크리스트에 같은 문장으로 넣는다."""
+    now = thesis.rule_lines(res.thesis, fs)
+    prev = thesis.rule_lines(fs.extras.get("prev_thesis") or [], fs, prev=True)
+    block = lambda head, xs: "\n\n" + f"[전망] {head} " + " ".join(f"{x}." for x in xs) if xs else ""  # noqa: E731
+    if prev and "review" in res.sections:
+        res.sections["review"] = res.sections["review"].rstrip() + block("직전 회차가 정한 조건은 다음과 같다.", prev)
+    for k in res.sections:
+        if k.startswith("deep") or k == "risk":
+            res.sections[k] = res.sections[k].rstrip() + block("시각이 바뀌는 조건은 다음과 같다.", now)
+    if now:
+        res.sections["summary"] = res.sections["summary"].rstrip() + "\n" + "\n".join(f"조건: {x}" for x in now)
 
 
 def _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res: WriteResult) -> str:
@@ -158,32 +183,45 @@ def _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res: WriteResu
         res.log.append(f"{key}: 비평 {len(issues)}건 반영")
         draft = writer.complete(sys_w, f"{instr}\n\n# 초안\n{draft}\n\n# 검토 의견(JSON)\n{json.dumps(issues, ensure_ascii=False)}\n\n"
                                        "검토 의견을 반영해 섹션 전체를 다시 써라. 형식 규칙은 그대로 지킨다.")
-    text, thesis = extract_thesis(draft) if key.startswith("deep") else (draft, [])
-    chk = check_section(key, text, fs, cfg)
+    deep = key.startswith("deep")
+    text, th = extract_thesis(draft) if deep else (draft, [])
+
+    def check() -> SectionCheck:
+        if deep:
+            fs.extras["thesis"] = th
+        c = check_section(key, text, fs, cfg)
+        if deep and not th:
+            c.issues.append({"type": "missing_thesis", "sentence": "", "detail": "조건 JSON 블록이 없거나 형식이 틀림"})
+        return c
+
+    chk = check()
     if not chk.ok:
         res.log.append(f"{key}: 검증 실패 {len(chk.issues)}건 → 1회 재작성")
         errs = "\n".join(f"- {i['detail']} :: {i['sentence'][:120]}" for i in chk.issues)
         draft = writer.complete(sys_w, f"{instr}\n\n# 초안\n{draft}\n\n# 코드 검증 오류\n{errs}\n\n"
                                        "오류를 모두 고쳐 섹션 전체를 다시 써라. 맞는 Fact ID를 달거나, 근거 없는 숫자는 지운다.")
-        text, thesis2 = extract_thesis(draft) if key.startswith("deep") else (draft, [])
-        thesis = thesis2 or thesis
-        chk = check_section(key, text, fs, cfg)
+        text, th2 = extract_thesis(draft) if deep else (draft, [])
+        th = th2 or th
+        chk = check()
         if not chk.ok:
             text, repl = apply_fallbacks(text, chk.issues, fs)
             if repl:
                 res.replaced += [{"section": key, **r} for r in repl]
                 res.log.append(f"{key}: 재작성 후에도 남은 문장 {len(repl)}건 → Fact 기반 대체 문장")
-                chk = check_section(key, text, fs, cfg)
+                chk = check()
             if any(i["type"] == "missing_basis" for i in chk.issues) and (para := basis_paragraph(fs)):
                 text = insert_before(text, "### 매크로 연결", para)
                 res.replaced.append({"section": key, "type": "missing_basis", "detail": "밸류에이션 근거 문단 추가",
                                      "replacement": para})
                 res.log.append(f"{key}: 밸류에이션 근거(D03·D07) 누락 → 코드 문단 추가")
-                chk = check_section(key, text, fs, cfg)
+                chk = check()
             if not chk.ok:
                 res.log.append(f"{key}: 재작성 후에도 검증 경고 {len(chk.issues)}건")
+    if chk.issues and any(i["type"] == "internal_text" for i in chk.issues):
+        text = strip_internal(text)
+        chk = check()
     res.checks.append(chk)
-    res.thesis += thesis
+    res.thesis += th
     return text
 
 

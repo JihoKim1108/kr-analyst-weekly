@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from datetime import date
 
+from . import thesis
 from .factsheet import FactSheet
 
 ID_RE = re.compile(r"\[([MSDTFE]\d{2})\]")
@@ -192,8 +193,27 @@ def deep_issues(text: str, fs: FactSheet) -> list[dict]:
     return out
 
 
+# 내부 표현: 독자에게 보이면 안 되는 미완성 표시·파이프라인 용어. 재작성 후에도 남으면 그 문장을 지운다.
+INTERNAL_RE = re.compile(r"계산\s*필요|TODO|TBD|FIXME|\{\{|\}\}|(?<![A-Za-z])[MSDTFE] Fact|Fact Sheet|Fact ID", re.I)
+
+
+def internal_issues(text: str) -> list[dict]:
+    return [{"type": "internal_text", "sentence": s, "detail": f"내부 표현 '{m.group(0)}'", "replacement": ""}
+            for s in sentences(text) if (m := INTERNAL_RE.search(s))]
+
+
+def strip_internal(text: str) -> str:
+    """마지막 안전장치: 내부 표현이 남은 문장을 지운다."""
+    for i in internal_issues(text):
+        text = text.replace(i["sentence"], "", 1) if i["sentence"] in text else text
+    return "\n".join("" if INTERNAL_RE.search(ln) else ln for ln in text.splitlines())
+
+
 def check_section(name: str, text: str, fs: FactSheet, cfg: dict) -> SectionCheck:
     res = SectionCheck(name)
+    res.issues += internal_issues(text)
+    prev = name == "review"
+    res.issues += thesis.logic_issues(text, fs.extras.get("prev_thesis" if prev else "thesis") or [], fs, sentences, prev=prev)
     ids = {f.id: f for f in fs.facts}
     res.issues += style_issues(text)
     if name.startswith("deep"):
@@ -240,6 +260,8 @@ def summarize(checks: list[SectionCheck]) -> dict:
         "unknown_ids": sum(1 for c in checks for i in c.issues if i["type"] == "unknown_id"),
         "forbidden": sum(1 for c in checks for i in c.issues if i["type"] == "forbidden_word"),
         "timing": sum(1 for c in checks for i in c.issues if i["type"] == "timing"),
+        "internal": sum(1 for c in checks for i in c.issues if i["type"] == "internal_text"),
+        "logic": sum(1 for c in checks for i in c.issues if i["type"] == "logic_mismatch"),
         "style": sum(1 for c in checks for i in c.issues if i["type"] == "style"),
         "sections": {c.section: {"ok": c.ok, "issues": c.issues, "numbers": f"{c.numbers_ok}/{c.numbers_checked}"} for c in checks},
     }
@@ -247,7 +269,7 @@ def summarize(checks: list[SectionCheck]) -> dict:
 
 # ───────────── 결정적 대체 문장: 재작성 후에도 남은 문장 단위 문제 ─────────────
 SENTENCE_ISSUES = {"unknown_id", "number_mismatch", "unsupported_number", "threshold_without_id", "timing",
-                   "style", "per_primary"}
+                   "style", "per_primary", "internal_text", "logic_mismatch"}
 
 
 def _fmt_fact(f) -> str:
@@ -282,7 +304,7 @@ def apply_fallbacks(text: str, issues: list[dict], fs: FactSheet) -> tuple[str, 
         target = sent if sent in text else re.sub(r"(?:\[[MSDTFE]\d{2}\])+$", "", sent).strip()
         if not target or target not in text:
             continue
-        rep = fallback_sentence(sent, fs)
+        rep = i["replacement"] if "replacement" in i else fallback_sentence(sent, fs)
         if target != sent and rep:
             rep = re.sub(r"(?:\[[MSDTFE]\d{2}\])+\.$", ".", rep)  # 원문 뒤에 남은 각주를 재사용
         text = text.replace(target, rep, 1)

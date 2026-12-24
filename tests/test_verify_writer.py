@@ -62,9 +62,12 @@ def test_unknown_id_forbidden_length_sentences():
 
 
 def test_extract_thesis():
-    md = 'body\n\n```json\n[{"sector":"semis","stance":"우호","claim":"c","falsify":{"fact_label":"x","op":"<","threshold":0}}, {"bad":1}]\n```'
-    text, th = writer.extract_thesis(md)
-    assert text == "body" and len(th) == 1 and th[0]["falsify"]["op"] == "<"
+    g = ('{"sector":"semis","stance":"중립","claim":"c","upgrade":{"logic":"any","conditions":[{"fact_label":"x","op":">","threshold":0}]},'
+         '"downgrade":{"logic":"all","conditions":[]}}')
+    text, th = writer.extract_thesis(f"body\n\n```json\n{g}\n```")
+    assert text == "body" and len(th) == 1 and th[0]["upgrade"]["conditions"][0]["op"] == ">"
+    for bad in ('{"bad":1}', g.replace('"any"', '"or"'), g.replace('">"', '"~"'), "{oops}"):
+        assert writer.extract_thesis(f"body\n\n```json\n{bad}\n```") == ("body", []), bad
 
 
 def test_parse_issues():
@@ -115,7 +118,8 @@ def test_dry_run_end_to_end(tmp_path, monkeypatch):
     f = json.loads((wk / "factsheet.json").read_text())
     assert {x["id"][0] for x in f["facts"]} >= {"M", "S", "D"}
     th = json.loads((wk / "thesis.json").read_text())
-    assert th and th[0]["falsify"]["fact_label"]
+    from kraw import thesis
+    assert th["version"] == 2 and thesis.flat(thesis.parse(th))[0]["falsify"]["fact_label"]
     html = (tmp_path / "site" / "index.html").read_text()
     for must in ("KRX OPEN API", "투자 권유가 아니다", 'class="ru-fn-btn"', "경제지표 탐색기", "모의 데이터", "숫자 대조",
                  'id="sec-flows"', 'id="sec-calendar"', 'id="chart-pbr-band"', 'id="chart-opm"'):

@@ -3,6 +3,10 @@ name: weekly report
 on:
   schedule:
     - cron: "0 0 * * 6" # 토요일 09:00 KST
+    # 재시도: 보류됐거나 실패한 주만 다시 만든다(이미 발행됐으면 --if-missing이 바로 끝낸다)
+    - cron: "0 4 * * 6" # 토요일 13:00 KST
+    - cron: "0 9 * * 6" # 토요일 18:00 KST
+    - cron: "0 0 * * 0" # 일요일 09:00 KST
   workflow_dispatch:
     inputs:
       date:
@@ -28,7 +32,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    outputs:
+      skip: ${{ steps.run.outputs.code == '5' }}   # 이미 발행된 주: 배포도 하지 않는다
     env:
       ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
       KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
@@ -61,11 +67,10 @@ jobs:
         if: env.MODE != 'site_only'
         run: |
           set +e
-          if [ -n "$INPUT_DATE" ]; then
-            python -m kraw run --week auto --date "$INPUT_DATE" | tee run.log
-          else
-            python -m kraw run --week auto | tee run.log
-          fi
+          args=(--week auto)
+          [ -n "$INPUT_DATE" ] && args+=(--date "$INPUT_DATE")
+          [ "$GITHUB_EVENT_NAME" = "schedule" ] && args+=(--if-missing)
+          python -m kraw run "${args[@]}" | tee run.log
           code=${PIPESTATUS[0]}
           echo "code=$code" >> "$GITHUB_OUTPUT"
           week=$(head -1 run.log | awk '{print $2}')  # "[kraw] 2026-W49 · ..."
@@ -77,16 +82,20 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
       - name: Check site
-        if: env.MODE != 'site_only' && steps.run.outputs.code == '0'
+        if: env.MODE != 'site_only' && (steps.run.outputs.code == '0' || steps.run.outputs.code == '4')
         run: python -m kraw check-site
       - name: Commit derived reports only
         if: env.MODE != 'site_only'
+        env:
+          WEEK: ${{ steps.run.outputs.week }}
+          CODE: ${{ steps.run.outputs.code }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add reports/
           if ! git diff --cached --quiet; then
-            git commit -m "report: ${{ steps.run.outputs.week }}"
+            [ "$CODE" = "4" ] && msg="report: $WEEK 발행 보류" || msg="report: $WEEK"
+            git commit -m "$msg"
             git push
           fi
       - name: Open issue on failure or verify warning
@@ -96,6 +105,21 @@ jobs:
           WEEK: ${{ steps.run.outputs.week }}
           CODE: ${{ steps.run.outputs.code }}
         run: |
+          [ "$CODE" = "5" ] && exit 0
+          if [ "$CODE" = "4" ]; then   # 발행 보류: 직전 회차 + 지연 안내를 배포하고 Issue로 알린다(같은 주는 한 Issue에 덧붙임)
+            python - > hold_issue.md <<'PY'
+          import json
+          h = json.load(open("reports/_hold.json", encoding="utf-8"))
+          print(f"{h['week']} 회차를 발행하지 않고 직전 회차를 유지했습니다({h['attempts']}번째 시도, {h['at']}).\n")
+          print(f"- 사유: {h['reason']}\n- 데이터 기준일: {h['data_date']}\n")
+          print("토요일 13:00·18:00, 일요일 09:00(KST)에 자동으로 다시 시도합니다. 그 뒤에도 비어 있으면 weekly report를 "
+                f"date={h['data_date']}로 직접 실행해 주세요.")
+          PY
+            title="발행 보류: $WEEK"
+            n=$(gh issue list --state open --limit 100 --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+            if [ -n "$n" ]; then gh issue comment "$n" --body-file hold_issue.md; else gh issue create --title "$title" --body-file hold_issue.md; fi
+            exit 0
+          fi
           vf="reports/$WEEK/verify.json"
           mf="reports/$WEEK/meta.json"
           if [ -f "$mf" ] && [ "$(python -c "import json;print(json.load(open('$mf')).get('fetch_failed', False))")" = "True" ]; then
@@ -125,10 +149,12 @@ jobs:
             gh issue create --title "검증 경고: $WEEK" --body-file issue.md
           fi
       - uses: actions/upload-pages-artifact@v3
+        if: steps.run.outputs.code != '5'
         with:
           path: site
   deploy:
     needs: build
+    if: needs.build.outputs.skip != 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

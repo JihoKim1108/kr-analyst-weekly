@@ -5,8 +5,15 @@
  "unknown_ids": 0,
  "forbidden": 0,
  "timing": 0,
+ "internal": 0,
+ "logic": 0,
  "style": 0,
  "sections": {
+  "summary": {
+   "ok": true,
+   "issues": [],
+   "numbers": "15/15"
+  },
   "review": {
    "ok": true,
    "issues": [],
@@ -31,11 +38,6 @@
    "ok": true,
    "issues": [],
    "numbers": "32/32"
-  },
-  "summary": {
-   "ok": true,
-   "issues": [],
-   "numbers": "15/15"
   }
  },
  "critic_applied": 13,

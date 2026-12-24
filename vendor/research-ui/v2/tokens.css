@@ -39,19 +39,19 @@
   --ru-border-strong: #cfd5dd;
   --ru-text: #141a23;
   --ru-text-2: #4b5563;
-  --ru-text-3: #737d8c;
+  --ru-text-3: #667080;
   --ru-accent: #3b5bdb;
   --ru-accent-2: #7048e8;
   --ru-accent-soft: #edf1ff;
   --ru-accent-ink: #ffffff;
   --ru-focus: #3b5bdb;
-  --ru-up: #e03131;
+  --ru-up: #c92a2a;
   --ru-down: #1c6fd6;
-  --ru-stance-up: #0b7a6e;
+  --ru-stance-up: #0a6e63;
   --ru-stance-up-bg: #e1f5f1;
   --ru-stance-neutral: #4b5563;
   --ru-stance-neutral-bg: #eef0f3;
-  --ru-stance-down: #b45309;
+  --ru-stance-down: #9a4707;
   --ru-stance-down-bg: #fdf0e1;
   --ru-warn: #7a4d00;
   --ru-warn-bg: #fff7e0;
@@ -69,7 +69,7 @@
                   radial-gradient(45% 80% at 95% 0%, rgba(112, 72, 232, .09), transparent 70%);
   /* section colours (hub cards, page eyebrows) */
   --ru-c-us: #3b5bdb; --ru-c-us-bg: #edf1ff;
-  --ru-c-kr: #0b7a6e; --ru-c-kr-bg: #e1f5f1;
+  --ru-c-kr: #0a6e63; --ru-c-kr-bg: #e1f5f1;
   --ru-c-apt: #c2410c; --ru-c-apt-bg: #fff0e6;
 }
 

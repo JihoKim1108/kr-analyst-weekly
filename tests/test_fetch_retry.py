@@ -59,3 +59,26 @@ def test_host_down_stays_down_fails_fast_and_warns(monkeypatch):
     assert inp.fetch_warning and "ECOS" in inp.fetch_warning and "관세청" in inp.fetch_warning
     assert "KEY" not in inp.fetch_warning
     assert "ecos.bok.or.kr" in inp.fetch_warning
+
+
+def test_explorer_rebuild_retries(monkeypatch):
+    """site_only(render --explorer)도 같은 재시도를 거친다(12-24 재배포 때 관세청만 빠진 사례)."""
+    s = Flaky(recover=True)
+    sleeps = []
+
+    def sleep(x):
+        sleeps.append(x)
+        if x >= 60:
+            s.waited = True
+
+    monkeypatch.setattr(Http, "session", s)
+    monkeypatch.setattr(Http, "sleep", staticmethod(sleep))
+    monkeypatch.setenv("KRAW_RETRY_WAIT", "90")
+    for k in ("ECOS_API_KEY", "DATA_GO_KR_KEY"):
+        monkeypatch.setenv(k, "KEY")
+    series, sectors, _ = main.load_cfg()
+    from kraw import compute
+
+    inp = compute.Inputs(series, sectors, TODAY, "2026-W49")
+    failed = main.retry_public(inp, main.fetch_public(inp, log=lambda *_: None), log=lambda *_: None)
+    assert not failed and 90 in sleeps and all(r.ok for r in inp.customs.values())

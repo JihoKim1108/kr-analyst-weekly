@@ -90,6 +90,19 @@ def fetch_public(inp: compute.Inputs, log=print, only: set[str] | None = None) -
     return failed
 
 
+def retry_public(inp: compute.Inputs, failed: list[tuple], log=print) -> list[tuple]:
+    """연결 단계 실패는 일시 장애일 때가 많다 → KRAW_RETRY_WAIT초(기본 300) 뒤 실패분만 한 번 더."""
+    if not (failed and Http.down):
+        return failed
+    wait = int(os.environ.get("KRAW_RETRY_WAIT", "300"))
+    log(f"  연결 불가 {sorted(Http.down)} → {wait}초 뒤 실패한 {len(failed)}건 재시도")
+    Http.sleep(wait)
+    Http.reset()
+    failed = fetch_public(inp, log, only={job[3] for job in failed})
+    log(f"  재시도 결과: {'모두 성공' if not failed else f'{len(failed)}건 여전히 실패'}")
+    return failed
+
+
 def fetch_failure_warning(failed: list[tuple]) -> str | None:
     """실패 묶음별 건수를 한 줄로(meta.warnings·실행 요약·Issue용)."""
     if not failed:
@@ -121,13 +134,7 @@ def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path =
     inp.dart = dart.fetch(env("DART_API_KEY", ""), codes, list(range(max(2015, dd.year - years - 1), dd.year + 1)))
     for n, r in (("KRX 업종", inp.krx_idx), ("KRX 종목", inp.krx_stk), ("DART", inp.dart)):
         log(f"  {n}: {'ok' if r.ok else r.error}")
-    if failed and Http.down:  # 연결 단계 실패는 일시 장애일 때가 많다 → 잠시 뒤 실패분만 한 번 더
-        wait = int(env("KRAW_RETRY_WAIT", "300"))
-        log(f"  연결 불가 {sorted(Http.down)} → {wait}초 뒤 실패한 {len(failed)}건 재시도")
-        Http.sleep(wait)
-        Http.reset()
-        failed = fetch_public(inp, log, only={job[3] for job in failed})
-        log(f"  재시도 결과: {'모두 성공' if not failed else f'{len(failed)}건 여전히 실패'}")
+    failed = retry_public(inp, failed, log)
     inp.fetch_warning = fetch_failure_warning(failed)  # type: ignore[attr-defined]
     return inp
 
@@ -376,7 +383,7 @@ def main(argv=None) -> int:
         if weeks:
             dd = date.fromisoformat(json.loads((weeks[-1] / "meta.json").read_text(encoding="utf-8"))["data_date"])
             inp = compute.Inputs(series_cfg, sectors_cfg, dd, weeks[-1].name)
-            fetch_public(inp)
+            retry_public(inp, fetch_public(inp))
             monthly, _, err = compute.build_series(inp)
             explorer = compute.explorer_json(inp, monthly, err)
     render.build_site(REPORTS, Path(a.site) if a.site else SITE, explorer, report_cfg)

@@ -42,3 +42,13 @@ def stub(monkeypatch):
         return s
 
     return install
+
+
+@pytest.fixture(autouse=True)
+def _reset_host_breaker():
+    """호스트 차단 표시(Http.down)가 테스트 사이에 남지 않게 한다."""
+    from kraw.sources import Http
+
+    Http.reset()
+    yield
+    Http.reset()

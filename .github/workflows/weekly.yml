@@ -97,6 +97,19 @@ jobs:
           CODE: ${{ steps.run.outputs.code }}
         run: |
           vf="reports/$WEEK/verify.json"
+          mf="reports/$WEEK/meta.json"
+          if [ -f "$mf" ] && [ "$(python -c "import json;print(json.load(open('$mf')).get('fetch_failed', False))")" = "True" ]; then
+            {
+              echo "공공 데이터(ECOS·관세청) 일부를 받지 못한 채 발행했습니다. 재시도 후에도 실패한 내역:"
+              echo
+              echo '```'
+              grep -E "^  (ECOS|관세청|연결 불가|재시도)" run.log || true
+              echo '```'
+              echo
+              echo "서버가 복구된 뒤 weekly report를 같은 날짜(date)로 다시 실행하면 이 회차를 채울 수 있습니다."
+            } > fetch_issue.md
+            gh issue create --title "데이터 수집 실패: $WEEK" --body-file fetch_issue.md
+          fi
           if [ "$CODE" != "0" ]; then
             gh issue create --title "주간 보고서 실패: $WEEK (exit $CODE)" --body-file run.log
             exit 1

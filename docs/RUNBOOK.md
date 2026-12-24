@@ -29,4 +29,6 @@ python -m kraw check-site              # site/ 검사
 
 ## 장애 대응
 - ECOS·KRX 둘 다 실패하면 발행을 멈추고(abort.json) Issue를 연다. 하나만 실패하면 결측으로 표시하고 발행한다.
+- ECOS·관세청 서버에 연결이 안 되면(연결 시간 초과·거부) 그 호스트는 첫 시리즈 3회 시도 뒤 나머지를 바로 건너뛴다. KRX·DART를 받은 뒤 `KRAW_RETRY_WAIT`초(기본 300) 기다렸다가 실패분만 한 번 더 받는다. 그래도 실패하면 결측으로 발행하고 meta.json에 `fetch_failed: true`와 경고를 남기며 "데이터 수집 실패" Issue를 연다. 서버가 돌아온 뒤 weekly report를 같은 `date`로 다시 실행하면 그 회차를 채울 수 있다.
+- 2026-W51(12-19 실행): 키는 정상이었으나 GitHub 실행 서버에서 ecos.bok.or.kr·apis.data.go.kr 연결이 모두 시간 초과 → 거시·수출·수급 결측 21건으로 발행. fetch만 55분(작업 한도 60분)이 걸렸다.
 - LLM 인증 실패: `ANTHROPIC_API_KEY` 또는 `CLAUDE_CODE_OAUTH_TOKEN`(구독 플랜) 시크릿을 확인한다. 모의 LLM 결과는 공개하지 않는다(`run`은 LLM이 없으면 중단).

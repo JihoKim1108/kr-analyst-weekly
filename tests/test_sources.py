@@ -182,3 +182,56 @@ def test_customs_schema_badkey_http(stub):
 def test_customs_empty(stub):
     stub(Resp(200, "<response><header><resultCode>00</resultCode></header><body><items></items></body></response>"))
     assert not customs.fetch("KEY", "8542", date(2026, 1, 1), date(2026, 1, 31)).ok
+
+
+# ── 호스트 차단기(W51: ECOS·관세청 연결 시간 초과로 fetch 55분) ──
+class _Down:
+    """연결 단계에서 늘 실패하는 세션. 호출 수를 센다."""
+
+    def __init__(self, exc):
+        self.exc, self.calls = exc, 0
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        self.calls += 1
+        raise self.exc
+
+
+def test_connect_timeout_trips_host_and_skips_rest(monkeypatch):
+    import requests
+
+    from kraw.sources import Http
+
+    s = _Down(requests.ConnectTimeout("Connection to ecos.bok.or.kr timed out"))
+    monkeypatch.setattr(Http, "session", s)
+    monkeypatch.setattr(Http, "sleep", staticmethod(lambda x: None))
+    Http.reset()
+    r1 = ecos.fetch("SECRET", "901Y009", "M", ["0"], D0, D1)
+    r2 = ecos.fetch("SECRET", "817Y002", "D", ["010200000"], D0, D1)
+    assert not r1.ok and not r2.ok and "SECRET" not in r1.error + r2.error
+    assert s.calls == 3  # 첫 시리즈만 3회 시도, 둘째는 바로 실패
+    assert "건너뜀" in r2.error and "ecos.bok.or.kr" in Http.down
+    Http.reset()
+    ecos.fetch("SECRET", "901Y009", "M", ["0"], D0, D1)
+    assert s.calls == 6  # reset 뒤에는 다시 시도
+
+
+def test_read_timeout_does_not_trip_host(monkeypatch):
+    import requests
+
+    from kraw.sources import Http
+
+    s = _Down(requests.ReadTimeout("read timed out"))
+    monkeypatch.setattr(Http, "session", s)
+    monkeypatch.setattr(Http, "sleep", staticmethod(lambda x: None))
+    Http.reset()
+    customs.fetch("KEY", "8542", date(2026, 1, 1), date(2026, 6, 1))
+    assert not Http.down and s.calls == 3
+
+
+def test_http_error_does_not_trip_host(stub):
+    from kraw.sources import Http
+
+    Http.reset()
+    stub(Resp(500, "boom"))
+    ecos.fetch("KEY", "901Y009", "M", ["0"], D0, D1)
+    assert not Http.down

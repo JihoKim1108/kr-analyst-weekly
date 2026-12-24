@@ -52,29 +52,54 @@ def previous(week: str, reports_dir: Path = REPORTS) -> tuple[FactSheet | None, 
 
 
 # ───────────────────────── fetch ─────────────────────────
-def fetch_public(inp: compute.Inputs, log=print) -> None:
-    """ECOS·관세청(탐색기와 매크로 Fact의 원천). KRX·DART는 받지 않는다."""
+def _public_jobs(inp: compute.Inputs):
+    """(묶음, 저장 dict, 키, 로그 이름, 호출) — ECOS·관세청·수급. 재시도 때 실패한 것만 다시 부른다."""
     env = os.environ.get
     series_cfg, sectors_cfg, dd = inp.series_cfg, inp.sectors_cfg, inp.data_date
     start = date(int(series_cfg["start"][:4]) - 1, 1, 1)
     for c in series_cfg["series"]:
         if c["source"] == "ecos":
-            inp.ecos[c["id"]] = r = ecos.fetch(env("ECOS_API_KEY", ""), c["stat"], c["cycle"], c["items"], start, dd)
-            if not r.ok:
-                log(f"  ECOS {c['id']}: {r.error}")
+            yield ("ECOS", inp.ecos, c["id"], f"ECOS {c['id']}",
+                   lambda c=c: ecos.fetch(env("ECOS_API_KEY", ""), c["stat"], c["cycle"], c["items"], start, dd))
     hs = {c["hs"] for c in series_cfg["series"] if c["source"] == "customs"}
     hs |= {d["export_hs"][k] for d in sectors_cfg["deep"] for k in ("total", "detail")}
     for h in sorted(hs):
-        inp.customs[h] = r = customs.fetch(env("DATA_GO_KR_KEY", ""), h, start, dd)
-        if not r.ok:
-            log(f"  관세청 {h}: {r.error}")
+        yield ("관세청", inp.customs, h, f"관세청 {h}", lambda h=h: customs.fetch(env("DATA_GO_KR_KEY", ""), h, start, dd))
     fl = series_cfg.get("flows")
     if fl:
         for it in fl["investors"]:
-            inp.flows[it["fact"]] = r = ecos.fetch(env("ECOS_API_KEY", ""), fl["stat"], fl["cycle"], [it["code"], fl["value_code"]],
-                                                   date(dd.year - 2, 1, 1), dd)
-            if not r.ok:
-                log(f"  ECOS 수급 {it['fact']}: {r.error}")
+            yield ("ECOS 수급", inp.flows, it["fact"], f"ECOS 수급 {it['fact']}",
+                   lambda it=it: ecos.fetch(env("ECOS_API_KEY", ""), fl["stat"], fl["cycle"], [it["code"], fl["value_code"]],
+                                            date(dd.year - 2, 1, 1), dd))
+
+
+def fetch_public(inp: compute.Inputs, log=print, only: set[str] | None = None) -> list[tuple]:
+    """ECOS·관세청(탐색기와 매크로 Fact의 원천). KRX·DART는 받지 않는다. 실패한 작업 목록을 돌려준다.
+
+    only: 로그 이름 집합 — 주어지면 그 작업만 다시 부른다(재시도용).
+    """
+    failed = []
+    for job in _public_jobs(inp):
+        group, store, key, name, call = job
+        if only is not None and name not in only:
+            continue
+        store[key] = r = call()
+        if not r.ok:
+            failed.append(job)
+            log(f"  {name}: {r.error}")
+    return failed
+
+
+def fetch_failure_warning(failed: list[tuple]) -> str | None:
+    """실패 묶음별 건수를 한 줄로(meta.warnings·실행 요약·Issue용)."""
+    if not failed:
+        return None
+    counts: dict[str, int] = {}
+    for group, *_ in failed:
+        counts[group] = counts.get(group, 0) + 1
+    parts = " · ".join(f"{g} {n}건" for g, n in counts.items())
+    hosts = ", ".join(sorted(Http.down)) or "없음"
+    return f"데이터 수집 실패: {parts} — 해당 지표는 결측으로 발행됨(연결 불가 호스트: {hosts})"
 
 
 def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path = REPORTS, log=print) -> compute.Inputs:
@@ -83,7 +108,8 @@ def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path =
     prev_fs, prev_th = previous(week, reports_dir)
     inp = compute.Inputs(series_cfg, sectors_cfg, dd, week, prev=prev_fs, prev_thesis=prev_th,
                          calendar=kcal.load()["events"])
-    fetch_public(inp, log)
+    Http.reset()
+    failed = fetch_public(inp, log)
     weeks = [dd - timedelta(weeks=i) for i in range(report_cfg["history_weeks"] + 1)]
     ytd = [date(dd.year - 1, 12, 31)]
     inp.krx_idx = krx.fetch_panel(env("KRX_API_KEY", ""), weeks + ytd, "index")
@@ -95,6 +121,14 @@ def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path =
     inp.dart = dart.fetch(env("DART_API_KEY", ""), codes, list(range(max(2015, dd.year - years - 1), dd.year + 1)))
     for n, r in (("KRX 업종", inp.krx_idx), ("KRX 종목", inp.krx_stk), ("DART", inp.dart)):
         log(f"  {n}: {'ok' if r.ok else r.error}")
+    if failed and Http.down:  # 연결 단계 실패는 일시 장애일 때가 많다 → 잠시 뒤 실패분만 한 번 더
+        wait = int(env("KRAW_RETRY_WAIT", "300"))
+        log(f"  연결 불가 {sorted(Http.down)} → {wait}초 뒤 실패한 {len(failed)}건 재시도")
+        Http.sleep(wait)
+        Http.reset()
+        failed = fetch_public(inp, log, only={job[3] for job in failed})
+        log(f"  재시도 결과: {'모두 성공' if not failed else f'{len(failed)}건 여전히 실패'}")
+    inp.fetch_warning = fetch_failure_warning(failed)  # type: ignore[attr-defined]
     return inp
 
 
@@ -160,7 +194,12 @@ def run(args) -> int:
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     for w in fs.extras.get("calendar", {}).get("warnings", []):
         print(f"  ⚠ {w}")
-    meta["warnings"] = fs.extras.get("calendar", {}).get("warnings", [])
+    meta["warnings"] = list(fs.extras.get("calendar", {}).get("warnings", []))
+    fw = getattr(inp, "fetch_warning", None)
+    if fw:
+        print(f"  ⚠ {fw}")
+        meta["warnings"].append(fw)
+        meta["fetch_failed"] = True
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     print("[5/5] render")
     site = Path(args.site) if args.site else SITE

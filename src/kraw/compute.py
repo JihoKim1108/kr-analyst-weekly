@@ -11,7 +11,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from . import thesis
+from . import reach, thesis
 from .factsheet import Fact, FactSheet
 from .schemas import SourceResult
 
@@ -33,6 +33,8 @@ class Inputs:
     prev: FactSheet | None = None
     prev_thesis: list[dict] = field(default_factory=list)  # thesis.load 결과(v1·v2)
     calendar: list[dict] = field(default_factory=list)  # config/calendar.yaml events (발표 일정 포함)
+    publish_date: date | None = None  # 발행일. 일정 창의 시작(없으면 데이터 기준일)
+    thesis_history: list[list] = field(default_factory=list)  # 직전 회차부터 거꾸로, 회차별 조건 키(reach.key)
     flows: dict[str, SourceResult] = field(default_factory=dict)  # Fact ID → ECOS 901Y055 월간 순매수(백만원)
 
 
@@ -261,6 +263,7 @@ def macro_facts(fs: FactSheet, inp: Inputs, monthly: dict, daily: dict, err: dic
             else:
                 rel, basis = obs.strftime("%Y-%m-%d"), "관측일(일별 시장 데이터)"
             ctx["compare_basis"] = pbasis
+            reach.add(fs, label, s.resample("W-FRI").last(), "W")
             fs.add(Fact(fid, label, v, c["unit"], obs.strftime("%Y-%m-%d"), src, "macro",
                         released_this_week=in_week(rel, inp.data_date), digits=c["digits"], context=ctx,
                         obs_date=obs.strftime("%Y-%m-%d"), released_at=rel, release_basis=basis))
@@ -271,6 +274,7 @@ def macro_facts(fs: FactSheet, inp: Inputs, monthly: dict, daily: dict, err: dic
         ctx = {"prev": float(s.iloc[-2]) if len(s) > 1 else None, "chg": float(s.iloc[-1] - s.iloc[-2]) if len(s) > 1 else None,
                "3m_avg": float(s.iloc[-3:].mean()), "1y_ago": float(ago.iloc[0]) if len(ago) else None,
                "pct_rank": pct_rank(s, v)}
+        reach.add(fs, label, s, "Q" if c.get("cycle") == "Q" else "M")
         rel = calendar_release(inp.calendar, fid, as_of)
         if rel:
             basis, new = "공식 발표 일정", in_week(rel, inp.data_date)
@@ -320,6 +324,7 @@ def flow_facts(fs: FactSheet, inp: Inputs) -> None:
                "direction": "순매수" if v > 0 else ("순매도" if v < 0 else "균형")}
         fs.add(Fact(fid, label, v, "조원", as_of, "ECOS(한국거래소) 가공", "flow", released_this_week=new,
                     digits=1, context=ctx, obs_date=as_of, released_at=rel, release_basis=basis))
+        reach.add(fs, label, s, "M")
         tail = s.iloc[-12:]
         rows.append({"fid": fid, "name": name, "labels": [t.strftime("%Y-%m") for t in tail.index],
                      "values": [round(float(x), 1) for x in tail]})
@@ -406,6 +411,8 @@ def sector_facts(fs: FactSheet, inp: Inputs) -> pd.DataFrame | None:
     kr = _rets(w[bench], ytd_base)
     fs.add(Fact("S01", "코스피 주간 수익률", kr["1w"], "%", as_of, "KRX 가공", "sector",
                 context={"1m": kr["1m"], "3m": kr["3m"], "ytd": kr["ytd"]}))
+    weeks = w[w.index > w.index[-1] - pd.Timedelta(days=7 * 106)]
+    reach.add(fs, "코스피 주간 수익률", (weeks[bench].dropna().pct_change() * 100), "W")
     rows, missing = [], []
     for i, sc in enumerate(inp.sectors_cfg["sectors"]):
         name = sc["krx_name"]
@@ -428,6 +435,12 @@ def sector_facts(fs: FactSheet, inp: Inputs) -> pd.DataFrame | None:
         return None
     above = int((df["1w"] > kr["1w"]).sum())
     fs.add(Fact("S02", "코스피 상회 업종 수(주간)", above, "개", as_of, "KRX 가공", "sector", context={"total": len(df)}))
+    # 주간 수익률 1위·최하위(K-020). z-score 1위(S03)와 다른 업종일 수 있어 따로 둔다.
+    ww = df.dropna(subset=["1w"]).sort_values("1w")
+    if len(ww) >= 2:
+        for fid, lab, r in (("S05", "1위", ww.iloc[-1]), ("S06", "최하위", ww.iloc[0])):
+            fs.add(Fact(fid, f"주간 수익률 {lab} 업종: {r['name']}", r["1w"], "%", as_of, "KRX 가공", "sector",
+                        context={"name": r["name"], "rel_1w": r["rel1"], "3m": r["3m"], "same_as": r["fid"]}))
     zz = df.dropna(subset=["z"]).sort_values("z")
     if len(zz):
         fs.add(Fact("S03", f"상대강도 변화 z-score 최고: {zz.iloc[-1]['name']}", zz.iloc[-1]["z"], "", as_of, "KRX 가공", "sector", digits=1))
@@ -465,6 +478,7 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
     if caps is None or caps.empty or w is None or bench not in w:
         fs.add(Fact(D(1), f"{name} 바스켓 주간 수익률", None, "%", None, "KRX", "missing"))
         fs.add(Fact(D(2), f"{name} 바스켓 3개월 상대수익률", None, "%p", None, "KRX", "missing"))
+        fs.add(Fact(D(10), f"{name} 바스켓 1개월 상대수익률", None, "%p", None, "KRX", "missing"))
     else:
         weekly_dates = w.index
         basket = caps.sum(axis=1).reindex(weekly_dates).dropna()
@@ -475,6 +489,11 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
                     context={"1m": br["1m"], "3m": br["3m"], "kospi_3m": kr["3m"]}))
         fs.add(Fact(D(2), f"{name} 바스켓 3개월 상대수익률", rel3, "%p", as_of, "KRX 가공", "deep",
                     context={"1m_rel": None if br["1m"] is None or kr["1m"] is None else br["1m"] - kr["1m"]}))
+        rel1 = None if br["1m"] is None or kr["1m"] is None else br["1m"] - kr["1m"]
+        fs.add(Fact(D(10), f"{name} 바스켓 1개월 상대수익률", rel1, "%p", as_of, "KRX 가공", "deep"))
+        kb = w[bench].reindex(basket.index)
+        for n, lab in ((13, "3개월"), (4, "1개월")):
+            reach.add(fs, f"{name} 바스켓 {lab} 상대수익률", ((basket / basket.shift(n) - kb / kb.shift(n)) * 100).dropna(), "W")
         rs = (basket / w[bench].reindex(basket.index)).dropna()
         rsm = rs.groupby(rs.index.to_period("M")).last().iloc[-13:]
         ex["rs"] = {"labels": [str(p) for p in rsm.index], "values": [round(float(x / rsm.iloc[0] * 100), 1) for x in rsm]}
@@ -493,6 +512,8 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
             hist_per.append(pe)
             cur = {"pbr": pb, "per": pe, "q": str(q)}
         hp, he = pd.Series(hist_pbr, dtype=float), pd.Series(hist_per, dtype=float)
+        wk = pd.Series(hist_pbr, index=caps.index, dtype=float)
+        reach.add(fs, f"{name} 섹터 PBR", wk[wk.index.isin(w.index) & (wk.index > caps.index[-1] - pd.Timedelta(days=7 * 106))], "W")
         yrs = round((caps.index[-1] - caps.index[0]).days / 365.25)
         # PBR 밴드: 분기말(분기마다 마지막 관측) 분포. 최근 주간 관측이 분포를 과대 대표하지 않게 한다.
         hq = pd.Series(hist_pbr, index=caps.index, dtype=float).dropna()
@@ -505,6 +526,7 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
             ex["pbr_band"] = {"labels": [str(q) for q in hq.index], "values": [round(float(x), 2) for x in hq],
                               **{k: round(v, 2) for k, v in bd.items()}}
         fs.add(Fact(D(3), f"{name} 섹터 PBR", cur["pbr"], "배", as_of, "KRX·DART 가공", "deep", context=pctx))
+        _pbr_bridge(fs, D(16), name, caps, fin, hq, as_of, ex)
         fs.add(Fact(D(4), f"{name} 섹터 PER(4개 분기 합산)", cur["per"], "배", as_of, "KRX·DART 가공", "deep",
                     context={"pct_rank": pct_rank(he[he > 0], cur["per"]), "hist_years": yrs, "fin_q": cur["q"],
                              "role": "보조 지표: 지난 4개 분기 이익 기준이라 이익 정점에서 낮아지는 경향이 있다"}))
@@ -515,6 +537,7 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
                                  "peak": oc["peak"], "peak_q": oc["peak_q"], "from_peak": oc["from_peak"],
                                  "since": oc["since"], "trend_2q": oc["trend_2q"]}))
             so = sector_opm(fin, list(caps.columns))
+            reach.add(fs, f"{name} 섹터 영업이익률(분기)", so, "Q")
             ex["opm"] = {"labels": [str(q) for q in so.index], "values": [round(float(x), 1) for x in so],
                          "median": round(float(so.median()), 1)}
         else:
@@ -548,14 +571,67 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
         new = bool(mf and mf.released_this_week)
         fs.add(Fact(D(5), f"{hs['detail_name']} 수출 단가 대용치 전년동월비", float(uy), "%", m.index[-1].strftime("%Y-%m"),
                     "관세청 가공", "deep", released_this_week=new, context={"weight_yoy": float(wy), "value_yoy": float(vy)}))
+        _export_turn(fs, D(8), D(9), hs["detail_name"], yoy(m["value"]).dropna(), yoy(m["value"] / m["weight"]).dropna(), new)
+        reach.add(fs, f"{hs['detail_name']} 수출 단가 대용치 전년동월비", yoy(m["value"] / m["weight"]).dropna(), "M")
         fs.add(Fact(D(6), f"{name} 이번 주 신규 수출 데이터", "있음" if new else "없음", "", m.index[-1].strftime("%Y-%m"),
                     "관세청", "deep"))
         ys = yoy(m["value"]).dropna().iloc[-13:]
         ex["chart"] = {"labels": [t.strftime("%Y-%m") for t in ys.index], "export_yoy": [round(float(x), 1) for x in ys]}
     else:
         fs.add(Fact(D(5), f"{hs['detail_name']} 수출 단가 대용치 전년동월비", None, "%", None, "관세청", "missing"))
+        fs.add(Fact(D(8), f"{hs['detail_name']} 수출 증가율의 직전 3개월 평균 대비 차이", None, "%p", None, "관세청", "missing"))
+        fs.add(Fact(D(9), f"{hs['detail_name']} 단가 대용치 증가율 연속 하락 기간", None, "개월", None, "관세청", "missing"))
         fs.add(Fact(D(6), f"{name} 이번 주 신규 수출 데이터", None, "", None, "관세청", "missing"))
     ex["falsify_defaults"] = deep.get("falsify_defaults", [])
+
+
+def fall_run(s: pd.Series) -> pd.Series:
+    """직전 관측보다 낮아진 달이 몇 번 이어졌는가(달마다)."""
+    out, n = [], 0
+    for d in s.diff():
+        n = n + 1 if d < 0 else 0
+        out.append(n)
+    return pd.Series(out, index=s.index, dtype=float)
+
+
+def _export_turn(fs: FactSheet, f1: str, f2: str, item: str, vy: pd.Series, uy: pd.Series, new: bool) -> None:
+    """방향 변화 지표 둘(K-019): 증가율이 직전 3개월 평균에서 벗어난 정도, 단가 대용치 증가율이 이어서 떨어진 달 수."""
+    gap = (vy - vy.shift(1).rolling(3).mean()).dropna()
+    run = fall_run(uy)
+    as_of = vy.index[-1].strftime("%Y-%m")
+    a, b = f"{item} 수출 증가율의 직전 3개월 평균 대비 차이", f"{item} 단가 대용치 증가율 연속 하락 기간"
+    fs.add(Fact(f1, a, float(gap.iloc[-1]) if len(gap) else None, "%p", as_of, "관세청 가공", "deep", released_this_week=new,
+                context={"yoy": float(vy.iloc[-1]), "avg_prev3": float(vy.iloc[-4:-1].mean())}))
+    fs.add(Fact(f2, b, float(run.iloc[-1]), "개월", as_of, "관세청 가공", "deep", released_this_week=new, digits=0))
+    reach.add(fs, a, gap, "M")
+    reach.add(fs, b, run, "M")
+
+
+def bridge(p0: float, p1: float, cap_ratio: float, eq_ratio: float) -> tuple[float, float]:
+    """PBR 변화 p1−p0를 시가총액 몫과 자본총계 몫으로 나눈다. 로그 비율로 나눠 두 몫의 합이 전체 변화와 같다."""
+    total = np.log(cap_ratio) - np.log(eq_ratio)
+    if abs(total) < 1e-9:
+        return 0.0, 0.0
+    return (p1 - p0) * np.log(cap_ratio) / total, -(p1 - p0) * np.log(eq_ratio) / total
+
+
+def _pbr_bridge(fs: FactSheet, fid: str, name: str, caps: pd.DataFrame, fin: pd.DataFrame, hq: pd.Series, as_of: str, ex: dict) -> None:
+    """최근 5개 분기말 중 PBR이 가장 높았던 때에서 지금까지: 시가총액 변화와 자본총계 변화로 나눈다(K-020)."""
+    past = hq.iloc[:-1].iloc[-5:]
+    if past.empty:
+        return
+    q0 = past.idxmax()
+    d0, d1 = caps.index[caps.index.to_period("Q") == q0][-1], caps.index[-1]
+    eq = lambda d: sum(denominator(fin[fin["stock"] == c], "equity", pd.Period(d, "Q") - 1) for c in caps.columns)  # noqa: E731
+    cr, er = float(caps.loc[d1].sum() / caps.loc[d0].sum()), float(eq(d1) / eq(d0))
+    p0, p1 = float(past[q0]), float(hq.iloc[-1])
+    if er <= 0:
+        return
+    cp, ep = bridge(p0, p1, cr, er)
+    fs.add(Fact(fid, f"{name} 섹터 PBR 변화({q0} 말 이후)", p1 - p0, "배", as_of, "KRX·DART 가공", "deep",
+                context={"from_q": str(q0), "from": p0, "to": p1, "cap_chg_pct": (cr - 1) * 100, "equity_chg_pct": (er - 1) * 100,
+                         "cap_part": cp, "equity_part": ep}))
+    ex["pbr_bridge"] = {"from_q": str(q0), "from": round(p0, 2), "cap": round(cp, 2), "equity": round(ep, 2), "to": round(p1, 2)}
 
 
 def _sum_multiple(caps_row: pd.Series, fin: pd.DataFrame, col: str, q: pd.Period) -> float | None:
@@ -592,22 +668,26 @@ def thesis_facts(fs: FactSheet, inp: Inputs) -> None:
 
 
 def calendar_facts(fs: FactSheet, inp: Inputs) -> None:
-    """다음 7일 공식 일정(RV-06) → E Fact(값 = 한국 시각 표시) + 렌더용 extras."""
+    """발행일부터 7일 안의 공식 일정(RV-06, K-021) → E Fact(값 = 한국 시각 표시) + 렌더용 extras."""
     if not inp.calendar:
         return
     from . import calendar as kcal
 
     cal = {"events": inp.calendar}
-    ev = kcal.upcoming(inp.data_date, cal)
+    pub = inp.publish_date or inp.data_date
+    ev = kcal.upcoming(pub, cal)
     for i, e in enumerate(ev, start=1):
         fs.add(Fact(f"E{i:02d}", f"다음 주 일정: {e['event_ko']}", e["when_ko"], "", e["date_kst"], e.get("scope", ""),
                     "calendar", context={"category": e.get("category"), "related": ", ".join(e.get("related_anchor_ids") or []) or None}))
     fs.extras["calendar"] = {"upcoming": [{**e, "fid": f"E{i:02d}"} for i, e in enumerate(ev, start=1)],
-                             "warnings": kcal.horizon_warning(inp.data_date, cal), "last_dates": kcal.last_dates(cal)}
+                             "publish_date": pub.isoformat(), "next": kcal.following(pub, cal),
+                             "warnings": kcal.horizon_warning(pub, cal), "last_dates": kcal.last_dates(cal)}
 
 
 def build(inp: Inputs) -> tuple[FactSheet, dict]:
     fs = FactSheet(week=inp.week, data_date=inp.data_date.isoformat())
+    fs.extras["reach"] = {}
+    fs.extras["thesis_history"] = inp.thesis_history
     monthly, daily, err = build_series(inp)
     macro_facts(fs, inp, monthly, daily, err)
     flow_facts(fs, inp)

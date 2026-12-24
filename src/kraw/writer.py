@@ -7,9 +7,9 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import thesis
+from . import reach, thesis
 from .factsheet import FactSheet
-from .verify import SectionCheck, apply_fallbacks, basis_paragraph, check_section, strip_internal
+from .verify import NEC_RE, SectionCheck, apply_fallbacks, basis_paragraph, check_section, insert_required, strip_internal
 
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 SECTION_PREFIXES = {"review": "T", "macro": "M", "sector": "S", "deep": "MDS", "risk": "MSDT"}
@@ -140,8 +140,10 @@ def write_report(fs: FactSheet, cfg: dict, sectors_cfg: dict, writer, critic) ->
     sys_c = [_prompt("critic"), facts]
     plan = [("review", _prompt("section_review")), ("macro", _prompt("section_macro")), ("sector", _prompt("section_sector"))]
     for d in sectors_cfg["deep"]:
-        fd = "; ".join(f"{x['fact_label']} {x['op']} {x['threshold']}" for x in d.get("falsify_defaults", []))
-        plan.append((f"deep:{d['key']}", _prompt("section_deep", sector_name=d["name"], sector_key=d["key"], falsify_defaults=fd)))
+        plan.append((f"deep:{d['key']}", _prompt("section_deep", sector_name=d["name"], sector_key=d["key"],
+                                                 falsify_defaults=_defaults_note(d.get("falsify_defaults", []), fs),
+                                                 condition_menu=reach.menu(fs) or "(변동폭 자료 없음)")))
+    fs.extras["falsify_defaults"] = {f"deep:{d['key']}": d.get("falsify_defaults", []) for d in sectors_cfg["deep"]}
     plan.append(("risk", _prompt("section_risk")))
     for key, instr in plan:
         if key == "risk":
@@ -154,6 +156,15 @@ def write_report(fs: FactSheet, cfg: dict, sectors_cfg: dict, writer, critic) ->
     res.sections = {"summary": _write_one("summary", instr, fs, cfg, writer, critic, sys_w, sys_c, res), **res.sections}
     insert_rules(res, fs)
     return res
+
+
+def _defaults_note(defaults: list[dict], fs: FactSheet) -> str:
+    """지금 신호로 쓸 수 있는 기본 후보만 방향별로 적는다."""
+    ok, out = reach.usable(defaults, fs), []
+    for d, ko in (("downgrade", "하향"), ("upgrade", "상향")):
+        xs = [f"{x['fact_label']} {x['op']} {x['threshold']}" for x in ok if x.get("direction") == d]
+        out.append(f"기본 반증 조건 후보({ko}): " + ("; ".join(xs) or "없음"))
+    return "\n".join(out)
 
 
 def _rules_note(groups: list[dict], fs: FactSheet) -> str:
@@ -189,7 +200,8 @@ def _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res: WriteResu
     def check() -> SectionCheck:
         if deep:
             fs.extras["thesis"] = th
-        c = check_section(key, text, fs, cfg)
+        used = sum(len(NEC_RE.findall(x)) for x in res.sections.values())
+        c = check_section(key, text, fs, cfg, nec_used=used)
         if deep and not th:
             c.issues.append({"type": "missing_thesis", "sentence": "", "detail": "조건 JSON 블록이 없거나 형식이 틀림"})
         return c
@@ -209,6 +221,19 @@ def _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res: WriteResu
                 res.replaced += [{"section": key, **r} for r in repl]
                 res.log.append(f"{key}: 재작성 후에도 남은 문장 {len(repl)}건 → Fact 기반 대체 문장")
                 chk = check()
+            for i in [i for i in chk.issues if i.get("insert")]:
+                text = insert_required(text, i["insert"])
+                res.replaced.append({"section": key, "type": i["type"], "detail": i["detail"], "replacement": i["insert"]})
+                res.log.append(f"{key}: {i['detail']} → 코드 문장 추가")
+                chk = check()
+            if any(i["type"] == "weak_condition" for i in chk.issues):
+                fixed = [reach.repair(g, (fs.extras.get("falsify_defaults") or {}).get(key, []), fs) for g in th]
+                if any(lg for _, lg in fixed):
+                    th = [g for g, _ in fixed]
+                    res.replaced.append({"section": key, "type": "weak_condition", "detail": "신호가 되지 못하는 조건 교체",
+                                         "replacement": "; ".join(x for _, lg in fixed for x in lg)})
+                    res.log.append(f"{key}: 신호가 되지 못하는 조건 교체 — " + "; ".join(x for _, lg in fixed for x in lg))
+                    chk = check()
             if any(i["type"] == "missing_basis" for i in chk.issues) and (para := basis_paragraph(fs)):
                 text = insert_before(text, "### 매크로 연결", para)
                 res.replaced.append({"section": key, "type": "missing_basis", "detail": "밸류에이션 근거 문단 추가",

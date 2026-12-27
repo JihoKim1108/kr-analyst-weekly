@@ -374,3 +374,8 @@ html.js .ru-fn-list { display: none; }
   .ru-more { display: none !important; }
   .ru-fn-btn[data-count] { display: none !important; }
 }
+/* 홈 카드: 프로젝트 설명이 먼저, 최신 결론은 그 아래 작게 */
+.hub-what { margin: var(--ru-s2) 0 var(--ru-s1); font-size: 20px; font-weight: 700; line-height: 1.4; letter-spacing: -0.015em; }
+.hub-now { margin: 0; font-size: var(--ru-fs-12); font-weight: 600; color: var(--ru-text-2); }
+.ru-hub-card .hub-now + .ru-latest-title { font-size: 16px; font-weight: 600; margin: 0; }
+.ru-hub-link { white-space: nowrap; }

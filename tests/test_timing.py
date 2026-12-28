@@ -76,6 +76,19 @@ def test_monthly_release_from_official_calendar():
     assert m.released_at is None and m.release_basis == "발표일 미상" and not m.released_this_week
 
 
+def test_new_since_last_label_is_not_carried_over():
+    """12월 둘째 주에 들어온 수출 값이 셋째·넷째 주 표에도 '갱신'으로 남던 오류."""
+    from kraw.render import shown_basis
+
+    def fact(basis, new=False):
+        return Fact("M14", "메모리 수출 증가율", 296.6, "%", "2026-11", "관세청", "macro", released_this_week=new, release_basis=basis)
+    assert compute.carried_basis(fact("직전 회차 이후 갱신", True)) == "새 발표 없음"
+    assert compute.carried_basis(fact("새 발표 없음")) == "새 발표 없음"
+    assert compute.carried_basis(fact("공식 발표 일정")) == "공식 발표 일정" and compute.carried_basis(fact("")) == "발표일 미상"
+    assert shown_basis(fact("직전 회차 이후 갱신", True)) == "직전 회차 이후 갱신"
+    assert shown_basis(fact("직전 회차 이후 갱신")) == "새 발표 없음"
+
+
 # ───────────── RV-02 시점 검사기 ─────────────
 def _fs49() -> FactSheet:
     return _facts(date(2026, 12, 4), prev=_facts(date(2026, 11, 27)))

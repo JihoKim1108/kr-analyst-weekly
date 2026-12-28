@@ -12,7 +12,6 @@ from .factsheet import FactSheet
 from .verify import NEC_RE, SectionCheck, apply_fallbacks, basis_paragraph, check_section, insert_required, strip_internal
 
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
-SECTION_PREFIXES = {"review": "T", "macro": "M", "sector": "S", "deep": "MDS", "risk": "MSDT"}
 
 
 class LLM:

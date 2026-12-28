@@ -2,13 +2,25 @@ name: kr history
 on:
   push:
     branches: [kr-decision]
-    paths: [".github/workflows/kr-history.yml", "scripts/ecos_probe.py"]
+    paths: [".github/workflows/kr-history.yml"]
 permissions: {contents: read}
 jobs:
-  probe:
+  collect:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env: {ECOS_API_KEY: "${{ secrets.ECOS_API_KEY }}"}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/ecos_probe.py 802Y001 901Y014 901Y054 402Y014 402Y015 403Y001 403Y002 901Y055
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -e .
+      - run: |
+          python - <<'P'
+          from datetime import date
+          from kraw import longrun
+          df, err = longrun.fetch(date(2026, 12, 24))
+          print(err); print(df.notna().sum()); print(df.apply(lambda s: s.first_valid_index()))
+          longrun.save(df)
+          P
+      - uses: actions/upload-artifact@v4
+        with: {name: korea, path: data/decision/}

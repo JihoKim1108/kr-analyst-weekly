@@ -81,6 +81,11 @@ jobs:
             grep -E "숫자 대조|⚠|대체 문장|검증 경고" run.log | sed 's/^ */- /' || true
           } >> "$GITHUB_STEP_SUMMARY"
           exit 0
+      - name: Decide weights   # 비중은 보고서와 따로 계산한다. 실패하면 지난 결정을 그대로 쓴다
+        if: env.MODE != 'site_only' && steps.run.outputs.code != '5'
+        run: |
+          python -m kraw decide || echo "::warning::비중을 새로 계산하지 못해 지난 결정을 유지합니다"
+          [ -d site ] && python -m kraw render || true
       - name: Check site
         if: env.MODE != 'site_only' && (steps.run.outputs.code == '0' || steps.run.outputs.code == '4')
         run: python -m kraw check-site
@@ -92,7 +97,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/
+          git add reports/ data/decision/
           if ! git diff --cached --quiet; then
             [ "$CODE" = "4" ] && msg="report: $WEEK 발행 보류" || msg="report: $WEEK"
             git commit -m "$msg"

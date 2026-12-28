@@ -334,6 +334,41 @@ def sectors(args) -> int:
     return 0
 
 
+def decide_cmd(args) -> int:
+    """이번 달 비중을 다시 계산해 reports/decision.json에 쓴다. 자료를 못 받으면 지난 결정을 그대로 둔다."""
+    from . import decide, longrun
+    from .writer import llm_available, make_llm, models
+
+    now = datetime.now(KST)
+    dd = date.fromisoformat(args.date) if args.date else data_date_for(now.date())
+    Http.reset()
+    kr, err = longrun.fetch(dd)
+    need = {"kospi", "div", "ktb3", "ktb10", "cd91", "usd"}
+    if need & set(err):
+        print(f"[kraw] 비중 계산 보류: {', '.join(sorted(need & set(err)))} 자료 없음. 지난 결정을 유지한다")
+        return HELD
+    longrun.save(kr)
+    if w := decide.refresh_us():
+        print(f"  ⚠ {w}")
+    stk = krx.fetch_panel(os.environ.get("KRX_API_KEY", ""), [dd], "stock")
+    if not stk.ok:
+        print(f"  ⚠ KRX 종목: {stk.error}")
+    prev = decide.read(REPORTS)
+    dec = decide.build(longrun.load(), decide.load_us(), dd, stk.data if stk.ok else None, prev)
+    weeks = sorted(p for p in REPORTS.glob("*-W*") if (p / "factsheet.json").exists())
+    if args.no_llm or not llm_available():
+        dec["contra"] = None
+    else:
+        try:
+            dec["contra"] = decide.contra(dec, FactSheet.load(weeks[-1] / "factsheet.json"), make_llm(models()[0], max_tokens=4000))
+        except Exception as e:  # noqa: BLE001 — 반대 의견이 없어도 비중은 발행한다
+            print(f"  ⚠ 반대 의견: {type(e).__name__}: {str(e)[:200]}")
+            dec["contra"] = None
+    decide.save(REPORTS, dec, now)
+    print(f"[kraw] 비중 {dec['target']} · 근거 월 {dec['month']} · 반대 의견 {len((dec['contra'] or {}).get('objections', []))}개")
+    return 0
+
+
 def load_dotenv(path: Path = ROOT / ".env") -> None:
     """로컬 실행용: .env(커밋 안 됨)의 키를 환경변수로. 이미 설정된 값은 덮지 않는다."""
     if path.exists():
@@ -358,6 +393,9 @@ def main(argv=None) -> int:
     d = sub.add_parser("doctor")
     d.add_argument("--out")
     sub.add_parser("sectors")
+    dc = sub.add_parser("decide", help="이번 달 비중을 다시 계산한다(ECOS·KRX·미국 월자료, AI 반대 의견)")
+    dc.add_argument("--date")
+    dc.add_argument("--no-llm", action="store_true")
     c = sub.add_parser("check-site", help="생성된 사이트의 필수 섹션·순서·각주·미검증 표시 검사")
     c.add_argument("--site")
     r = sub.add_parser("render", help="reports/에서 사이트만 다시 생성")
@@ -373,11 +411,16 @@ def main(argv=None) -> int:
         return doctor(a)
     if a.cmd == "sectors":
         return sectors(a)
+    if a.cmd == "decide":
+        return decide_cmd(a)
     if a.cmd == "check-site":
         site = Path(a.site) if a.site else SITE
         bad = 0
-        for p in [site / "index.html", *sorted((site / "w").glob("*.html"))]:
-            probs = render.check_page(p.read_text(encoding="utf-8"))
+        from . import decision_page
+
+        for p in [site / "index.html", *sorted(site.glob("report.html")), *sorted((site / "w").glob("*.html"))]:
+            text = p.read_text(encoding="utf-8")
+            probs = decision_page.check(text) if 'id="sec-mix"' in text else render.check_page(text)
             bad += bool(probs)
             print(f"{'FAIL' if probs else 'OK  '} {p.relative_to(site)} {'; '.join(probs)}")
         if (site / "explore.html").exists():

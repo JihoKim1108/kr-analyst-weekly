@@ -8,6 +8,9 @@
 - 작업 전에 `git pull`로 최신 상태를 받는다. 여러 세션이 같은 레포를 고친다.
 - API 키와 토큰 값은 출력하거나 커밋하지 않는다. 시크릿은 사용자가 직접 등록한다.
 - 화면 문장은 쉬운 한국어로 쓴다.
+- 비중은 코드만 정한다. AI는 반대 의견만 쓴다. 규칙을 바꾸려면 `docs/decision/PREREGISTRATION.md`에 이유와 기준을 먼저 적고 검증한다.
+- `reports/decisions/`의 지난 결정은 고치지 않는다.
+- `site/decision.json`은 홈페이지 레포의 `/portfolio/`가 읽는다.
 - 모의 LLM(`dry-run`, `--mock-llm`) 결과는 공개하지 않는다.
 
 ## 레포 네 개
@@ -24,6 +27,7 @@
 ## 명령
 
 - 사이트 다시 만들기: `python -m kraw render --explorer`, 검사: `python -m kraw check-site`
+- 이번 달 비중 다시 계산: `python -m kraw decide`(ECOS·KRX 키 필요, `--no-llm`이면 AI 반대 의견 없이)
 - 테스트: `python -m pytest -q` (네트워크 없이 통과)
 
 ## 배포

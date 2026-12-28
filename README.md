@@ -4,6 +4,14 @@
 
 원칙은 하나다. **숫자는 코드가 만들고, 해석은 LLM이 쓴다.** LLM은 코드가 만든 Fact Sheet(번호 붙은 사실 목록)만 근거로 쓰고, 모든 주장에 사실 ID를 단다. 코드는 본문의 숫자를 Fact Sheet와 대조해 검증하고, 별도 비평 패스가 논리를 검토한다.
 
+첫 화면(`index.html`)은 **이번 달 비중**이다. 한국 주식, 미국 주식, 국고채, 금, 현금을 얼마씩 담을지 코드가 규칙으로 정하고, AI는 반대 의견만 쓴다. 주간 보고서는 `report.html`에 있다.
+
+- 규칙과 합격 기준: [docs/decision/PREREGISTRATION.md](docs/decision/PREREGISTRATION.md)(결과를 보기 전에 작성), 결과: [docs/decision/BACKTEST.md](docs/decision/BACKTEST.md)
+- 계산: `src/kraw/decide.py`(비중), `decide_backtest.py`(검증), `longrun.py`(장기 자료), `decision_page.py`(화면)
+- 자료: `data/decision/`(월 등락률과 금리, 매주 갱신), 결정 기록: `reports/decision.json`, `reports/decisions/`
+- `site/decision.json`을 홈페이지 레포의 `/portfolio/`가 읽는다. 항목 이름을 바꾸면 `assets/portfolio.js`도 고친다.
+- 되돌리기: 원격 브랜치 `backup/before-decision`이 이 구조로 바꾸기 전 상태다.
+
 처음 설정은 [SETUP.md](SETUP.md)를 따른다.
 
 ## 보고서 구성

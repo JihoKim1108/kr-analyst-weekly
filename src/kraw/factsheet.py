@@ -23,6 +23,10 @@ def rnd(v: Any, d: int) -> Any:
     return v
 
 
+NEW_SINCE_LAST = "직전 회차 이후 갱신"  # 이번 회차에 새 값이 들어왔다
+NO_NEW = "새 발표 없음"               # 지난 회차와 같은 값이다
+
+
 @dataclass
 class Fact:
     id: str
@@ -38,7 +42,7 @@ class Fact:
     # 시점(RV-01): 관측 기준일과 발표·결정일을 구분한다. as_of는 표시용(관측 기간)으로 유지.
     obs_date: str | None = None        # 관측 기준일(YYYY-MM-DD 또는 YYYY-MM)
     released_at: str | None = None     # 발표·결정일(YYYY-MM-DD). 모르면 None
-    release_basis: str = ""            # 결정일 | 관측일(일별 시장 데이터) | 공식 발표 일정 | 직전 회차 이후 갱신 | 발표일 미상
+    release_basis: str = ""            # 결정일 | 관측일(일별 시장 데이터) | 공식 발표 일정 | 직전 회차 이후 갱신 | 새 발표 없음 | 발표일 미상
 
     def __post_init__(self):
         d = self.digits if self.digits is not None else DIGITS.get(self.unit, 1)

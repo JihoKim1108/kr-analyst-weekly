@@ -1,12 +1,11 @@
 """2단계: 반증 조건의 거리·반복 검사, 큰 그림 검사, PBR 분해, 일정 창."""
-import json
 from datetime import date
 
 import pandas as pd
 import pytest
 import yaml
 
-from kraw import compute, main, reach, render, thesis, verify, writer
+from kraw import compute, main, reach, render, thesis, verify
 from kraw.factsheet import Fact, FactSheet
 
 CFG = yaml.safe_load((main.ROOT / "config/report.yaml").read_text(encoding="utf-8"))

@@ -379,3 +379,10 @@ html.js .ru-fn-list { display: none; }
 .hub-now { margin: 0; font-size: var(--ru-fs-12); font-weight: 600; color: var(--ru-text-2); }
 .ru-hub-card .hub-now + .ru-latest-title { font-size: 16px; font-weight: 600; margin: 0; }
 .ru-hub-link { white-space: nowrap; }
+@media (max-width: 640px) { /* 아파트 카드 제목까지 첫 화면에 보이게 */
+  .hub-what { margin: 0; font-size: var(--ru-fs-14); font-weight: 500; color: var(--ru-text-2); }
+  .hub-now { display: none; }
+  .hub-head { padding-bottom: var(--ru-s2); }
+  .hub-latest { padding-top: 0; margin-top: 0; }
+  .ru-hub-card .ru-facts li { display: flex; align-items: baseline; gap: 6px; }
+}

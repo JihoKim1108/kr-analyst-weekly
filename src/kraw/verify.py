@@ -115,7 +115,6 @@ def timing_issues(sentence: str, fs: FactSheet) -> list[str]:
     if not cited:
         return []
     out: list[str] = []
-    year = int(fs.data_date[:4])
     allowed: set[str] = {fs.data_date}
     for f in cited:
         for d in (f.released_at, f.obs_date, f.as_of):
@@ -171,7 +170,7 @@ def style_issues(text: str) -> list[dict]:
     return out
 
 
-def deep_basis_ids(fs: FactSheet, key_prefix: str = "D") -> tuple[list[str], str | None]:
+def deep_basis_ids(fs: FactSheet) -> tuple[list[str], str | None]:
     """심층 판단의 필수 근거(PBR 밴드 D03, 영업이익률 사이클 D07)와 보조 지표(PER D04) ID."""
     need = [fid for fid in ("D03", "D07") if (f := fs.get(fid)) is not None and f.kind != "missing"]
     return need, ("D04" if fs.get("D04") is not None else None)

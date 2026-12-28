@@ -2,10 +2,10 @@
  "name": "research-ui",
  "version": "v2",
  "files": {
-  "README.md": "00ddfa9e274952ffe9f29b4d5160654de1a690d10f0bdeb75ea17ebae96af267",
+  "README.md": "6bbc2d93ae9247ebb9cad332367c744192e9d9d57fb3b33f29dc0d9ee5684dd6",
   "base.css": "2c8b43a28ba6c563446b3c95e2acf312cf4cbc3f363cacfefc47d7133e1976d4",
   "charts.css": "56d888e6c33e157b65a4f24890610e6a24bfed1c5a1eca14788ec05569791a1a",
-  "components.css": "c6154560b80f806cba9bb0c0337f415043a95c7ebeecbfd092500431f0cbe052",
+  "components.css": "a2ac8a290119d91432633641cd0fd6eadecde4b0ffbae123d4e2a2b3348365e9",
   "favicon.svg": "0b1ff4676ace66f3ac50bc0e6e0a92bd73bb3b79d310c146cfe12fb72f92bac0",
   "fonts/LICENSE-Pretendard.txt": "b04538c9abec39a3db75108cf0af0fd9c77032fe8aa2cf38345b4d250e98e38e",
   "fonts/Pretendard-Bold.subset.woff2": "78eb71c33101ee7d4f8d1b777d193a12d00f8a296e712a8c417cf27abe946397",
@@ -17,5 +17,5 @@
   "tokens.css": "6a6c28ce78545df12e5ed084feda9f460d52b45e47284729de96a0da873be214",
   "ui.js": "5240af0bb9e281266a77cb91a6fdd979976d7db23f26e49c4ea761ac9192874b"
  },
- "css_hash": "d8d73658658788f0"
+ "css_hash": "7daafd1dbe66c76c"
 }

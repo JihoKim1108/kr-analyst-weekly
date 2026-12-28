@@ -12,9 +12,9 @@ from jinja2 import Environment, FileSystemLoader
 
 from . import brief
 from . import calendar as kcal
-from . import charts, hold, reach, shell_dom
+from . import charts, hold, shell_dom
 from . import thesis as th_mod
-from .factsheet import Fact, FactSheet
+from .factsheet import NEW_SINCE_LAST, NO_NEW, Fact, FactSheet
 
 ROOT = Path(__file__).resolve().parents[2]
 UI_REL = "vendor/research-ui/v2/"
@@ -27,6 +27,11 @@ STANCE_CLS = {"우호": "stance-up", "중립": "stance-neutral", "비우호": "s
 # 본문 순서(RV-12와 같은 원칙: 결론 → 근거 → 일정 → 부록). DOM 순서 테스트가 이 목록을 쓴다.
 ORDER_IDS = ["report-head", "sec-review", "sec-macro", "sec-flows", "sec-sector", "sec-deep", "sec-calendar",
              "sec-risk", "sec-limits", "sec-archive"]
+
+
+def shown_basis(f) -> str:
+    """이미 발행한 회차에는 지난 회차의 '직전 회차 이후 갱신'이 그대로 복사돼 있다. 새 값이 아니면 바로잡아 보인다."""
+    return NO_NEW if f.release_basis == NEW_SINCE_LAST and not f.released_this_week else f.release_basis
 
 
 def sections_to_md(sections: dict[str, str]) -> str:
@@ -419,7 +424,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
     macro = [{"label": f.label, "now": fmt(f), "prev": fmt(f, "prev_week" if "prev_week" in f.context else "prev"),
               "basis": ("주간 비교" if "prev_week" in f.context else (f.as_of or "—")),
               "rel": (("결정 " if f.release_basis == "결정일" else "발표 ") + f.released_at) if f.released_at and "prev_week" not in f.context
-              else ("" if "prev_week" in f.context else f.release_basis),
+              else ("" if "prev_week" in f.context else shown_basis(f)),
               "new": f.released_this_week and "prev_week" not in f.context, "fn": fn.single(f.id),
               "missing": f.kind == "missing"} for f in fs.facts if f.id.startswith("M")]
     flows = flows_vm(fs)
@@ -461,7 +466,7 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
             prior = ", ".join(ps)
         cal_rows.append({"when": e["when_ko"], "event": e["event_ko"], "scope": e.get("scope", ""), "prior": prior or "—",
                          "src": e["source_url"], "note": e.get("note_ko", "")})
-    risk_head, risk_body = split_heading(secs.get("risk", ""), SECTION_TITLES["risk"])
+    _, risk_body = split_heading(secs.get("risk", ""), SECTION_TITLES["risk"])
     risk_html = fn.html(risk_body)
     summary_text = tidy_plain("\n".join([summ["title"]] + [f"- {plain(b)}" for b in summ["bullets"]] +
                              ([f"결론: {plain(summ['concl'])}"] if summ["concl"] else []) +

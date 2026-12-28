@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from . import reach, thesis
-from .factsheet import Fact, FactSheet
+from .factsheet import NEW_SINCE_LAST, NO_NEW, Fact, FactSheet
 from .schemas import SourceResult
 
 OPS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
@@ -279,13 +279,20 @@ def macro_facts(fs: FactSheet, inp: Inputs, monthly: dict, daily: dict, err: dic
         if rel:
             basis, new = "공식 발표 일정", in_week(rel, inp.data_date)
         elif old is not None and old.as_of != as_of:
-            basis, new = "직전 회차 이후 갱신", True
+            basis, new = NEW_SINCE_LAST, True
         elif old is not None and old.as_of == as_of:
-            rel, basis, new = old.released_at, old.release_basis or "발표일 미상", in_week(old.released_at, inp.data_date)
+            rel, basis, new = old.released_at, carried_basis(old), in_week(old.released_at, inp.data_date)
         else:
             basis, new = "발표일 미상", False
         fs.add(Fact(fid, label, v, c["unit"], as_of, src, "macro", released_this_week=new,
                     digits=c["digits"], context=ctx, obs_date=as_of, released_at=rel, release_basis=basis))
+
+
+def carried_basis(old: Fact) -> str:
+    """같은 값을 이어받을 때의 표시. '직전 회차 이후 갱신'은 새로 들어온 회차에만 맞는 말이라 복사하지 않는다."""
+    if old.release_basis in (NEW_SINCE_LAST, NO_NEW):
+        return NO_NEW
+    return old.release_basis or "발표일 미상"
 
 
 def _monthly_release(inp: Inputs, fid: str, as_of: str, old) -> tuple[str | None, str, bool]:
@@ -294,9 +301,9 @@ def _monthly_release(inp: Inputs, fid: str, as_of: str, old) -> tuple[str | None
     if rel:
         return rel, "공식 발표 일정", in_week(rel, inp.data_date)
     if old is not None and old.as_of != as_of:
-        return None, "직전 회차 이후 갱신", True
+        return None, NEW_SINCE_LAST, True
     if old is not None and old.as_of == as_of:
-        return old.released_at, old.release_basis or "발표일 미상", in_week(old.released_at, inp.data_date)
+        return old.released_at, carried_basis(old), in_week(old.released_at, inp.data_date)
     return None, "발표일 미상", False
 
 
@@ -511,7 +518,7 @@ def _deep_one(fs: FactSheet, inp: Inputs, deep: dict, monthly: dict, off: int) -
             hist_pbr.append(pb)
             hist_per.append(pe)
             cur = {"pbr": pb, "per": pe, "q": str(q)}
-        hp, he = pd.Series(hist_pbr, dtype=float), pd.Series(hist_per, dtype=float)
+        he = pd.Series(hist_per, dtype=float)
         wk = pd.Series(hist_pbr, index=caps.index, dtype=float)
         reach.add(fs, f"{name} 섹터 PBR", wk[wk.index.isin(w.index) & (wk.index > caps.index[-1] - pd.Timedelta(days=7 * 106))], "W")
         yrs = round((caps.index[-1] - caps.index[0]).days / 365.25)

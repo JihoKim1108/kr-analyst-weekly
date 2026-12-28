@@ -1,6 +1,6 @@
 # research-ui v2
 
-네 페이지가 모두 쓰는 디자인 시스템. 미국·한국 리포는 이 폴더를 `vendor/research-ui/v2/`에 그대로 복사해 쓰고 `check_ui_sync.py`로 같은지 확인한다. `v1/`은 과거 회차 보존용이다. 파일을 고치면 `python3 scripts/build_manifest.py v2`로 해시를 다시 만든다.
+네 페이지가 모두 쓰는 디자인 시스템. 미국·한국 리포는 이 폴더를 `vendor/research-ui/v2/`에 그대로 복사해 쓰고 `check_ui_sync.py`로 같은지 확인한다. 아파트 리포는 `apt/vendor/research-ui/v2/`에 복사한다. 파일을 고치면 `python3 scripts/build_manifest.py v2`로 해시를 다시 만든다.
 
 v1에서 바뀐 점: 라이트 기본(시스템 설정 따름), 테마 순서 자동→라이트→다크, 반투명 고정 헤더와 브랜드 마크, 부동산 메뉴(`{{CUR_APT}}`), 히어로·통계 띠(`.ru-hero`, `.ru-stats`), 허브 카드(`.ru-hub-card`), 페이지 안 목차 띠(`.ru-subnav`), 긴 표 접기(`ResearchUI.moreRows`), 둥근 카드·표·버튼.
 

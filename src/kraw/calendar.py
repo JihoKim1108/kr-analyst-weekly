@@ -54,21 +54,6 @@ def following(publish: date, cal: dict[str, Any], n: int = 3, days: int = 7) -> 
     return [e for e in cal["events"] if e["date_kst"] > hi][:n]
 
 
-def with_prior_values(events: list[dict[str, Any]], fs) -> list[dict[str, Any]]:
-    """관련 Fact의 직전 값(코드가 포맷한 값)을 붙인다."""
-    from .render import fmt
-
-    out = []
-    for e in events:
-        prior = []
-        for fid in e.get("related_anchor_ids") or []:
-            f = fs.get(fid)
-            if f is not None and f.kind != "missing":
-                prior.append({"fid": fid, "label": f.label, "display": fmt(f), "as_of": f.as_of})
-        out.append({**e, "prior": prior})
-    return out
-
-
 AGENCY = {"www.bok.or.kr": "한국은행", "mods.go.kr": "국가데이터처", "www.federalreserve.gov": "연준", "www.bls.gov": "BLS"}
 
 

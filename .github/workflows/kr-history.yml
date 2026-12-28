@@ -1,42 +1,26 @@
-name: kr long history
+name: kr decide
 on:
   push:
     branches: [kr-decision]
     paths: [".github/workflows/kr-history.yml"]
 permissions: {contents: write}
 jobs:
-  collect:
+  decide:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     env:
       ECOS_API_KEY: "${{ secrets.ECOS_API_KEY }}"
       KRX_API_KEY: "${{ secrets.KRX_API_KEY }}"
+      CLAUDE_CODE_OAUTH_TOKEN: "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"
+      WRITER_MODEL: "${{ vars.WRITER_MODEL }}"
+      CRITIC_MODEL: "${{ vars.CRITIC_MODEL }}"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q -e .
-      - run: |
-          python - <<'P'
-          import json, os
-          from datetime import date, timedelta
-          import pandas as pd
-          from kraw import longrun, decide_backtest as bt
-          from kraw.sources import krx
-          df, err = longrun.fetch(date(2026, 12, 24)); print(err)
-          longrun.save(df)
-          ends = [date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1) for y in range(2010, 2027) for m in range(1, 13)]
-          r = krx.fetch_panel(os.environ["KRX_API_KEY"], [d for d in ends if d < date(2026, 12, 24)] + [date(2026, 12, 24)], "index")
-          print(r.ok, r.error)
-          p = r.data
-          p["n"] = p["name"].str.replace(r"[^가-힣]", "", regex=True)
-          e = p[p["n"] == "전기전자"].copy()
-          e["ym"] = e["date"].dt.to_period("M").astype(str)
-          lv = e.sort_values("date").groupby("ym")["close"].last()
-          print("전기전자", len(lv), lv.index[0], lv.index[-1], sorted(set(e["name"])))
-          json.dump(bt.run_r4(df, lv.pct_change() * 100), open("data/decision/chip_test.json", "w"), ensure_ascii=False, indent=1)
-          P
+      - run: pip install -q -e . && npm install -g @anthropic-ai/claude-code
+      - run: python -m kraw decide --date 2026-12-24
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/decision && git commit -m "data: long Korean history and chip rule test" && git push
+          git add data/decision reports && git commit -m "data: first Korea decision" && git push

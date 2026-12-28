@@ -531,6 +531,8 @@ def _archive_entry(p: Path, superseded_of: str | None = None) -> dict:
 
 
 def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) -> None:
+    from . import decide, decision_page
+
     site.mkdir(parents=True, exist_ok=True)
     (site / "w").mkdir(exist_ok=True)
     data = site / "data" / "macro_series.json"
@@ -555,10 +557,15 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
         (site / "w" / f"{p.name}.html").write_text(sub, encoding="utf-8")
         if i == 0:
             page = build_page(p, explorer, cfg, archive, latest=True, base="", page_url=SITE_URL, held=held)
-            (site / "index.html").write_text(page, encoding="utf-8")
+            dec = decide.read(reports_dir)
+            name = "report.html" if dec else "index.html"      # 비중 자료가 있으면 첫 화면은 비중, 보고서는 report.html
+            (site / name).write_text(page, encoding="utf-8")
+            if dec:
+                (site / "index.html").write_text(decision_page.build(dec, p, cfg, bool(explorer), held), encoding="utf-8")
+                (site / "decision.json").write_text(json.dumps(decision_page.public(dec), ensure_ascii=False), encoding="utf-8")
             if explorer:
                 (site / "explore.html").write_text(explorer_page(explorer, cfg), encoding="utf-8")
-            (site / "latest.json").write_text(json.dumps(latest_json(p, held), ensure_ascii=False, indent=1), encoding="utf-8")
+            (site / "latest.json").write_text(json.dumps(decision_page.latest(dec, p, held) if dec else latest_json(p, held), ensure_ascii=False, indent=1), encoding="utf-8")
     for o in old:
         current = o.name.rsplit("-v", 1)[0]
         sup = {"current": f"../w/{current}.html", "week": current}

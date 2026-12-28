@@ -167,7 +167,7 @@ def contra_facts(dec: dict, fs: FactSheet) -> str:
     from .render import fmt
 
     t, g = dec["target"], dec["gap"]
-    lines = [f"한국 주식 비중 {t['kr']}%, 미국 주식 비중 {t['us']}%, 국고채 {t['bond']}%, 금 {t['gold']}%, 현금 {t['cash']}%",
+    lines = [f"한국 주식 비중 {t["kr"]}%, 미국 주식 비중 {t['us']}%, 국고채 {t['bond']}%, 금 {t['gold']}%, 현금 {t['cash']}%",
              f"한국 주식의 원래 몫 {dec['base']['kr']}%",
              f"10개월 평균과의 차이: 코스피 {g['kr']}%, 미국 주식 {g['us']}%, 국고채 {g['bond']}%, 금 {g['gold']}%",
              f"지난 12개월 원화 수익률: 한국 {dec['r12']['kr']}%, 미국 {dec['r12']['us']}%"]
@@ -176,7 +176,7 @@ def contra_facts(dec: dict, fs: FactSheet) -> str:
     for f in fs.facts:
         if f.id[0] in "MDF" and f.kind != "missing" and isinstance(f.value, (int, float)):
             lines.append(f"{f.label}: {fmt(f)} (기준 {f.as_of})")
-    return "\n".join(lines)
+    return re.sub(r"(\d)\.0%", r"\1%", "\n".join(lines))
 
 
 def parse_contra(text: str, facts: str) -> dict:

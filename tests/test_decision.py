@@ -1,0 +1,87 @@
+"""이번 달 비중: 규칙, 시점, AI 반대 의견 검사, 첫 화면."""
+import json
+from datetime import date
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+from kraw import decide, decision_page, longrun, main, render
+from kraw import decide_backtest as bt
+from kraw.factsheet import FactSheet
+
+CFG = yaml.safe_load((main.ROOT / "config/report.yaml").read_text(encoding="utf-8"))
+KR, US = longrun.load(), decide.load_us()
+W52 = main.REPORTS / "2026-W52"
+
+
+def test_weights_add_up_and_halve_below_average():
+    d = decide.build(KR, US, date(2026, 12, 24))
+    assert sum(d["target"].values()) == pytest.approx(100, abs=0.11) and sum(d["base"].values()) == pytest.approx(100, abs=0.11)
+    for a in ("kr", "us", "bond", "gold"):
+        assert d["target"][a] == pytest.approx(d["base"][a] / (2 if d["gap"][a] < 0 else 1), abs=0.06)
+
+
+def test_decision_ignores_the_unfinished_month():
+    assert decide.last_complete(date(2026, 12, 24)) == "2026-11" and decide.last_complete(date(2026, 12, 31)) == "2026-12"
+    assert decide.last_complete(date(2026, 1, 30)) == "2026-01"          # 31일이 토요일: 30일 금요일로 그 달이 끝난다
+    x = KR.copy()
+    x.loc["2026-12", ["kospi_r", "kospi_avg_r"]] = 80.0
+    assert decide.build(x, US, date(2026, 12, 24))["target"] == decide.build(KR, US, date(2026, 12, 24))["target"]
+
+
+def test_flip_distance_really_flips():
+    k = bt.month_end(KR)["kr"]
+    f = decide.flip(k)
+    last = (1 + k.iloc[-1]) * (1 + f["move"] / 100) - 1
+    y = k.copy()
+    y.iloc[-1] = last + (0.002 if f["below"] else -0.002)
+    assert decide.flip(y)["below"] != f["below"]
+
+
+def test_simulation_has_no_look_ahead():
+    d = bt.monthly_avg(KR, US)
+    full = bt.simulate(d, bt.mix_rule(tilt=True), 1, 0.002)
+    cut = bt.simulate(d.iloc[:-24], bt.mix_rule(tilt=True), 1, 0.002)
+    assert np.allclose(full.loc[cut.index], cut)
+
+
+def test_published_backtest_matches_the_code():
+    saved = json.loads(decide.TEST_PATH.read_text(encoding="utf-8"))
+    assert saved["r1"]["passed"] and saved["mix"]["passed"] and saved["mix"]["tilt"]["passed"] and not saved["chip"]["passed"]
+    a, b = saved["span"]
+    d = bt.monthly_avg(KR, US)
+    r = bt.simulate(d[d.index <= b], bt.mix_rule(tilt=True), 1, 0.002)
+    assert bt.stats(r, d["cash"])["cagr"] == pytest.approx(saved["mix"]["table"]["tilt"]["전체"]["cagr"], abs=0.002)
+
+
+def test_contra_drops_unknown_numbers_and_trading_words():
+    raw = json.dumps({"objections": [{"title": "가", "detail": "비중 12%는 낮습니다."}, {"title": "나", "detail": "99.9%입니다."},
+                                     {"title": "다", "detail": "지금 매수할 때입니다."}]}, ensure_ascii=False)
+    got = decide.parse_contra("앞말 " + raw, "한국 주식 비중 12%")
+    assert [x["title"] for x in got["objections"]] == ["가"] and got["dropped"] == 2
+
+
+def test_chip_share_counts_preferred_shares():
+    t = pd.Timestamp("2026-12-24")
+    s = pd.DataFrame({"code": ["005930", "005935", "000660", "105560"], "mktcap": [40.0, 5, 15, 40], "date": [t] * 4})
+    assert decide.chip_share(s) == 60.0
+
+
+def test_first_screen_and_report_page(tmp_path):
+    render.build_site(main.REPORTS, tmp_path, None, CFG)
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert decision_page.check(page) == [] and render.check_page((tmp_path / "report.html").read_text(encoding="utf-8")) == []
+    pub = json.loads((tmp_path / "decision.json").read_text(encoding="utf-8"))
+    assert sum(pub["target"].values()) == pytest.approx(100, abs=0.11) and len(pub["episodes"]) == 4
+    assert json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))["facts"][0]["label"] == "한국 주식"
+
+
+def test_page_handles_the_opposite_case():
+    d = decide.read(main.REPORTS)
+    d = {**d, "gap": {k: 3.0 for k in d["gap"]}, "target": d["base"], "flip": {"gap": 3.0, "move": -3.2, "below": False},
+         "r12": {"kr": 1.0, "us": 9.0}, "kr_share": 20, "contra": None}
+    page = decision_page.build(d, W52, CFG, False, None)
+    assert "원래 몫대로" in page and "내리면" in page and 'id="sec-contra"' not in page and decision_page.check(page) == []
+    assert FactSheet.load(W52 / "factsheet.json").week == "2026-W52"

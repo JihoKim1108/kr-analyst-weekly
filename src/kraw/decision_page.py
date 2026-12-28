@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 
 from . import charts, decide, render
 from .factsheet import FactSheet
@@ -100,13 +101,13 @@ def signals(bt: dict) -> list[dict]:
         {"name": "반도체 수출과 주가 점수", "use": "안 씀", "result": f"점수가 높은 다음 달에 코스피보다 {m(chip_t['main']['on'])}p, 낮은 다음 달에 {m(chip_t['main']['off'])}p였습니다. 방향은 맞지만 우연일 가능성을 배제하지 못했습니다."},
         {"name": "반도체 수출 가격 상승", "use": "안 씀", "result": f"오르던 때와 내리던 때 모두 다음 달 코스피가 평균 {m(x['on'])}, {m(x['off'])}로 같았습니다." if round(x["on"], 1) == round(x["off"], 1) else f"다음 달 코스피는 오르던 때 {m(x['on'])}, 내리던 때 {m(x['off'])}였습니다."},
         {"name": "외국인이 사면 오른다", "use": "안 씀", "result": f"외국인이 산 다음 달 {m(f['on'])}, 판 다음 달 {m(f['off'])}로 거의 차이가 없었습니다."},
-        {"name": "PER이 낮을 때 사기", "use": "안 씀", "result": f"이후 12개월은 {m(c['on'])}로 평소({m(c['off'])})보다 나았지만, 해마다 편차가 커서 확실하다고 보기 어렵습니다."},
+        {"name": "PER이 낮을 때 사기", "use": "안 씀", "result": f"이후 12개월은 {m(c['on'])}로, PER이 높을 때({m(c['off'])})보다 나았지만, 해마다 편차가 커서 확실하다고 보기 어렵습니다."},
     ]
 
 
 def record(bt: dict) -> list[dict]:
     m = bt["mix"]["table"]
-    rows = (("tilt", "이 페이지의 비중", True), ("kospi", "코스피만 보유", False), ("sp500_krw", "S&P 500만 보유", False),
+    rows = (("tilt", "이 페이지의 비중", True), ("all_us", "같은 규칙, 주식은 전부 미국", False), ("kospi", "코스피만 보유", False), ("sp500_krw", "S&P 500만 보유", False),
             ("kr6040", "코스피 60, 국고채 40", False))
     return [{"name": n, "main": mk, "cagr": render.num(m[k]["전체"]["cagr"] * 100, 1, "%"), "mdd": render.num(m[k]["전체"]["mdd"] * 100, 1, "%")} for k, n, mk in rows]
 
@@ -141,13 +142,14 @@ def build(d: dict, week_dir, cfg: dict, explorer: bool, held: dict | None) -> st
             f"S&P 500 {pct(lv['sp500'], 1, True)}입니다." if lv else "공개 후 성과는 2027년 1월부터 쌓입니다.")
     m = bt["mix"]["table"]
     text = (f"S&P 500만 들고 있었다면 수익률은 더 높았습니다({render.num(m['sp500_krw']['전체']['cagr'] * 100, 1, '%')}). "
-            f"대신 가장 나빴을 때 {render.num(abs(m['sp500_krw']['전체']['mdd']) * 100, 0, '%')}를 잃었습니다. 이 규칙의 목적은 최고 수익이 아니라, 크게 잃지 않고 계속 투자하는 것입니다.")
+            f"대신 가장 나빴을 때 {render.num(abs(m['sp500_krw']['전체']['mdd']) * 100, 0, '%')}를 잃었습니다. 이 규칙의 목적은 최고 수익이 아니라, 크게 잃지 않고 계속 투자하는 것입니다. "
+            "한국을 빼고 미국 주식만 담아도 과거 성적은 비슷했고 손실은 더 작았습니다. 한국 주식은 수익을 높이려는 것이 아니라 한 나라에 몰지 않으려고 넣습니다.")
     ev, _, _ = render.calendar_vm(fs, meta)
     sources = ("<ul><li>한국은행 ECOS(코스피, 금리, 환율, 수출물가)</li><li>한국거래소 KRX OPEN API(한국거래소 통계정보, 가공값만 게시)</li><li>관세청 수출입 무역통계</li>"
                "<li>금융감독원 DART</li><li>미국 주식·금: Shiller 월자료, datasets/gold-prices</li></ul>")
     page = render._env().get_template("decision.html.j2").render(
         d=d, headline=headline(d), answer=answer(d), rows=rows, steps=steps(d), flips=flips(d), chip_text=ct, chip_facts=cf,
-        objections=(d.get("contra") or {}).get("objections", []), signals=signals(bt), record=record(bt), record_text=text, live_text=live,
+        objections=[{k: re.sub(r"(\d)\.0%", r"\1%", v) for k, v in o.items()} for o in (d.get("contra") or {}).get("objections", [])], signals=signals(bt), record=record(bt), record_text=text, live_text=live,
         span=f"{bt['span'][0][:4]}년 이후", chart=chart, week_facts=week_facts(fs), events=[{"when": e["when_ko"], "event": e["event_ko"]} for e in ev[:4]],
         explorer=explorer, held=held, page_url=SITE_URL, ru_head=render.partial("head.html", ASSET=render.UI_REL),
         ru_header=render.partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"', CUR_APT=""),
@@ -170,7 +172,7 @@ def latest(d: dict, week_dir, held: dict | None) -> dict:
     t, p = d["target"], d["prev_target"]
     moved = [f"{decide.NAMES[a]} {pct(p[a])} → {pct(t[a])}" for a in ("kr", "us", "bond", "gold") if t[a] != p[a]]
     return {"title": headline(d), "date": d["date"], "label": "한국 증시 · 이번 달 비중", "summary": answer(d), "url": SITE_URL,
-            "facts": [{"label": "한국 주식", "value": pct(t["kr"])}, {"label": "10개월 평균 대비", "value": pct(d["flip"]["gap"], 1, True)}],
+            "facts": [{"label": "한국 주식", "value": pct(t["kr"])}, {"label": "10개월 평균 대비", "value": pct(d["gap"]["kr"], 1, True)}],
             "change": ", ".join(moved[:2]) or "비중 그대로", "published": d["generated"][:10], "corrected": False,
             **({"hold": {"week": held["week"], "reason": held["reason"], "at": held["at"]}} if held else {})}
 

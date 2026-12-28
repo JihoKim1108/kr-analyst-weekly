@@ -28,7 +28,7 @@
 <section id="sec-mix" class="kd-two">
   <div>
     <h2 class="ru-h2">이번 달 비중</h2>
-    <div class="kd-bar" role="img" aria-label="{% for r in rows %}{{ r.name }} {{ r.now }}{{ ', ' if not loop.last }}{% endfor %}">{% for r in rows if r.v > 0 %}<span class="k-{{ r.id }}" style="flex-grow: {{ r.v }}">{{ r.now if r.v >= 7 }}</span>{% endfor %}</div>
+    <div class="kd-bar" role="img" aria-label="{% for r in rows %}{{ r.name }} {{ r.now }}{{ ', ' if not loop.last }}{% endfor %}">{% for r in rows if r.v > 0 %}<span class="k-{{ r.id }}" style="flex-grow: {{ r.v }}">{% if r.v >= 7 %}<em{% if r.v < 10 %} class="kd-wide"{% endif %}>{{ r.now }}</em>{% endif %}</span>{% endfor %}</div>
     <table class="kd-table"><thead><tr><th scope="col">자산</th><th scope="col" class="num">비중</th><th scope="col" class="num">지난달</th><th scope="col" class="num">10개월 평균 대비</th></tr></thead><tbody>
     {% for r in rows %}<tr><th scope="row"><i class="k-{{ r.id }}"></i>{{ r.name }}</th><td class="num"><b>{{ r.now }}</b></td><td class="num">{{ r.prev }}</td><td class="num">{{ r.gap }}</td></tr>
     {% endfor %}</tbody></table>
@@ -54,7 +54,7 @@
 {% if objections %}<section class="ru-section kr-sec" id="sec-contra">
   <h2 class="ru-h2">이 결정이 틀릴 수 있는 이유</h2>
   <ul class="kd-list">{% for o in objections %}<li><b>{{ o.title }}</b><span>{{ o.detail }}</span></li>{% endfor %}</ul>
-  <p class="ru-small ru-muted">AI가 이 페이지의 지표만 보고 쓴 반대 의견입니다. 비중은 바꾸지 못합니다.</p>
+  <p class="ru-small ru-muted">AI가 쓴 의견 · 비중에는 반영하지 않음</p>
 </section>{% endif %}
 
 <section class="ru-section kr-sec" id="sec-signals">
@@ -68,9 +68,9 @@
   <h2 class="ru-h2">이 규칙은 얼마나 버텼나</h2>
   <p class="kd-p">{{ record_text }}</p>
   <div class="ru-charts kr-charts">{{ chart|safe }}</div>
-  <div class="ru-table-wrap"><table class="kd-table"><thead><tr><th scope="col">{{ span }}, 원화 기준</th><th scope="col" class="num">연 수익률</th><th scope="col" class="num">최대 손실</th></tr></thead><tbody>
+  <table class="kd-table kd-rec"><thead><tr><th scope="col">{{ span }}, 원화 기준</th><th scope="col" class="num">연 수익률</th><th scope="col" class="num">최대 손실</th></tr></thead><tbody>
   {% for r in record %}<tr{% if r.main %} class="main"{% endif %}><th scope="row">{{ r.name }}</th><td class="num">{{ r.cagr }}</td><td class="num">{{ r.mdd }}</td></tr>
-  {% endfor %}</tbody></table></div>
+  {% endfor %}</tbody></table>
   <p class="kd-p">{{ live_text }}</p>
   <p class="ru-small ru-muted">세금과 상품 보수는 뺐습니다. 과거 성적이 앞으로도 이어진다는 보장은 없습니다. <a href="https://github.com/JihoKim1108/kr-analyst-weekly/blob/main/docs/decision/BACKTEST.md">검증 방법과 전체 결과</a></p>
 </section>

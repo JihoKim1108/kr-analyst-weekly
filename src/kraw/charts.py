@@ -87,7 +87,7 @@ def _panel(p: dict, top: float, x_of, out: list[str]) -> None:
 
 def _x_axis(d0: date, d1: date, x_of, y_lab: float) -> str:
     years = (d1 - d0).days / 365.25
-    step = 1 if years <= 4 else (2 if years <= 8 else 3)
+    step = 1 if years <= 4 else (2 if years <= 8 else 3 if years <= 15 else 5)
     out, m = ['<g class="axis">'], date(d0.year, 1, 1)
     if years <= 2:  # 2년 이하: 분기 첫 달
         m = date(d0.year, d0.month, 1)

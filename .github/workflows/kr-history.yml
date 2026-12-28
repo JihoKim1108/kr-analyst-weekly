@@ -1,0 +1,14 @@
+name: kr history
+on:
+  push:
+    branches: [kr-decision]
+    paths: [".github/workflows/kr-history.yml", "scripts/ecos_probe.py"]
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: {ECOS_API_KEY: "${{ secrets.ECOS_API_KEY }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/ecos_probe.py 802Y001 901Y014 901Y054 402Y014 402Y015 403Y001 403Y002 901Y055

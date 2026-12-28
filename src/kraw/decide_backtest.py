@@ -167,7 +167,8 @@ def chip_score(kr: pd.DataFrame, elec_r: pd.Series, k: int = 3, n: int = 10) -> 
 
 def split_test(sig: pd.Series, fwd: pd.Series) -> dict:
     """sig(참·거짓) 다음 달의 초과수익률 차이와 t값(웰치)."""
-    x = pd.DataFrame({"s": sig.astype(bool), "f": fwd}).dropna()
+    x = pd.DataFrame({"s": sig, "f": fwd}).dropna()
+    x["s"] = x["s"].astype(bool)
     a, b = x.loc[x["s"], "f"], x.loc[~x["s"], "f"]
     if len(a) < 5 or len(b) < 5:
         return {"diff": None, "t": None, "n": [len(a), len(b)]}

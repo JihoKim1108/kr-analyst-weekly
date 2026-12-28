@@ -1,4 +1,4 @@
-name: kr history
+name: kr long history
 on:
   push:
     branches: [kr-decision]

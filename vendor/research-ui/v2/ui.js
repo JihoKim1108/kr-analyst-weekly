@@ -156,7 +156,7 @@
     function mark() {
       wait = false;
       var line = bar.getBoundingClientRect().bottom + 40, hit = null;
-      items.forEach(function (x) { if (x.el.getBoundingClientRect().top <= line) hit = x; });
+      items.forEach(function (x) { if (x.el.getClientRects().length && x.el.getBoundingClientRect().top <= line) hit = x; });
       if (hit && window.innerHeight + window.scrollY >= root.scrollHeight - 4) hit = items[items.length - 1];
       if (hit === last && now.textContent) return;
       last = hit;

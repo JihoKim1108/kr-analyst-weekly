@@ -1,5 +1,6 @@
 """Phase 3: verify · writer(모의 LLM) · thesis 추출 · 전체 dry-run."""
 import json
+import re
 
 import pytest
 import yaml
@@ -126,8 +127,8 @@ def test_dry_run_end_to_end(tmp_path, monkeypatch):
     from kraw.render import check_page
     assert check_page(html) == [] and 'id="sec-review"' not in html and "비우호" not in html
     assert json.loads((tmp_path / "site" / "latest.json").read_text())["date"] == "2026-12-04"
-    ex = json.loads((tmp_path / "site" / "data" / "macro_series.json").read_text())
-    assert len(ex["series"]) >= 34 and not any("KRX" in s["s"] for s in ex["series"])
+    ex = json.loads(re.search(r'id="xp-data" type="application/json">(.*?)</script>', (tmp_path / "site" / "explore.html").read_text(), re.S).group(1))
+    assert len(ex["series"]) >= 34 and not any("KRX" in s["src"] for s in ex["series"])
 
 
 def test_claude_cli_backend(monkeypatch):

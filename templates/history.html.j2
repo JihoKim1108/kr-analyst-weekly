@@ -1,18 +1,20 @@
 {% extends "_kr_base.html.j2" %}
+{% macro bars(rows) %}<ul class="kd-hist">{% for h in rows %}<li><b>{{ h.date }}</b><div class="kd-bar" role="img" aria-label="{{ h.text }}">{% for s in h.seg if s.v > 0 %}<span class="k-{{ s.id }}" style="flex-grow: {{ s.v }}">{% if s.v >= 12 %}<em>{{ s.t }}</em>{% endif %}</span>{% endfor %}</div></li>{% endfor %}</ul>{% endmacro %}
 {% block content %}
 <header class="ru-report-head" id="report-head">
-  <p class="ru-eyebrow"><span class="ru-badge kr-badge">지난 기록</span></p>
+  <p class="ru-eyebrow"><span class="ru-badge kr-badge">{{ '포트폴리오' if kind == 'decisions' else '한국 시장' }}</span></p>
   <h1 class="ru-title">{{ title }}</h1>
 </header>
-{% if decisions %}<section class="ru-section kr-sec" id="sec-decisions">
-  <h2 class="ru-h2">비중 결정</h2>
+{% if kind == 'decisions' %}<section class="ru-section kr-sec" id="sec-decisions">
   <ul class="kd-legend">{% for id, n in names %}<li><i class="k-{{ id }}"></i>{{ n }}</li>{% endfor %}</ul>
-  <ul class="kd-hist">{% for h in decisions %}<li><b>{{ h.date }}</b><div class="kd-bar" role="img" aria-label="{{ h.text }}">{% for s in h.seg if s.v > 0 %}<span class="k-{{ s.id }}" style="flex-grow: {{ s.v }}">{% if s.v >= 12 %}<em>{{ s.t }}</em>{% endif %}</span>{% endfor %}</div></li>{% endfor %}</ul>
-  <details class="ru-details"><summary>공개 전 12개월: 같은 규칙이었다면</summary><div class="ru-details-body"><p>실제로 내린 결정이 아니라 규칙을 지난달들에 적용해 계산한 값입니다.</p>
-  <ul class="kd-hist">{% for h in past %}<li><b>{{ h.date }}</b><div class="kd-bar" role="img" aria-label="{{ h.text }}">{% for s in h.seg if s.v > 0 %}<span class="k-{{ s.id }}" style="flex-grow: {{ s.v }}">{% if s.v >= 12 %}<em>{{ s.t }}</em>{% endif %}</span>{% endfor %}</div></li>{% endfor %}</ul></div></details>
-</section>{% endif %}
-<section class="ru-section kr-sec" id="sec-archive">
-  <h2 class="ru-h2">주간 보고서</h2>
-  <ul class="kr-archive">{% for a in archive %}<li><a href="w/{{ a.slug }}.html">{{ a.week }} · {{ a.title }}</a>{% if a.corrected %} <span class="ru-tag">정정</span>{% endif %}{% if a.superseded %} <span class="ru-tag">정정 전</span>{% endif %}</li>{% endfor %}</ul>
+  {{ bars(decisions) }}
 </section>
+<section class="ru-section kr-sec" id="sec-past">
+  <h2 class="ru-h2">공개 전 12개월: 같은 규칙이었다면</h2>
+  <p>실제로 내린 결정이 아니라 규칙을 지난달들에 적용해 계산한 값입니다.</p>
+  {{ bars(past) }}
+</section>
+{% else %}<section class="ru-section kr-sec" id="sec-archive">
+  <ul class="kr-archive">{% for a in archive %}<li><a href="w/{{ a.slug }}.html">{{ a.week }} · {{ a.title }}</a>{% if a.corrected %} <span class="ru-tag">정정</span>{% endif %}{% if a.superseded %} <span class="ru-tag">정정 전</span>{% endif %}</li>{% endfor %}</ul>
+</section>{% endif %}
 {% endblock %}

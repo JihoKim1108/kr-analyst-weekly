@@ -26,6 +26,8 @@
 
 서로 다른 프로젝트이고 랜딩페이지가 카드로 모아 보여준다. 공통 이름은 "투자 노트"다.
 
+위쪽 메뉴는 네 레포가 같다: 홈 · 포트폴리오(`/portfolio/`, 비중 자료와 성과·지난 비중 화면은 `kr-analyst-weekly`가 만든다) · 투자 분석(한국, 미국. 첫 화면은 주간 보고서) · 부동산. 메뉴를 바꾸려면 `partials/site-header.html`을 고치고 네 레포에 모두 복사한다.
+
 ## 명령
 
 - 사이트 다시 만들기: `python -m kraw render --explorer`, 검사: `python -m kraw check-site`

@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from kraw import brief, render
+from kraw import brief, indicators, render
 
 W51 = render.ROOT / "reports" / "2026-W51"
 CFG = {"disclaimer": "투자 권유가 아니다."}
@@ -84,10 +84,14 @@ def test_bar_links_point_at_sections_on_the_page(page):
     assert nav.count('aria-current="page"') == 1 and len(ids) >= 5 and all(f'id="{i}"' in page for i in ids)
 
 
-def test_explorer_moved_to_its_own_page(page):
-    assert 'id="macro-data"' not in page and 'href="explore.html"' in page
-    ex = render.explorer_page(EXP, CFG)
-    assert render.check_explorer(ex) == [] and 'replace("-","−")' in ex
+def test_explorer_moved_to_its_own_page():
+    p = indicators.payload(indicators.saved(), "2026-11")
+    ids = {x["id"] for x in p["series"]}
+    assert all(set(q["ids"]) <= ids for x in p["sets"] for q in x["panels"])          # 묶음이 없는 지표를 가리키지 않는다
+    assert p["sets"][0]["id"] == "main" and [q["ids"] for q in p["sets"][0]["panels"]] == [["kospi"], ["ex", "semi"]]
+    k = next(x for x in p["series"] if x["id"] == "kospi")
+    assert k["u"] == "%" and k["v"][-1] is None and k["v"][-2] is not None            # 지수는 싣지 않고, 덜 끝난 달은 뺀다
+    assert render.check_explorer(render.explorer_page(indicators.dump(p), CFG)) == []
 
 
 def test_terms_are_explained_once():

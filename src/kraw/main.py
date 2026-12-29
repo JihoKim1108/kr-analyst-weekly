@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 from . import calendar as kcal
-from . import compute, hold, reach, render, thesis
+from . import compute, hold, indicators, reach, render, thesis
 from .factsheet import FactSheet
 from .sources import Http, customs, dart, ecos, krx
 from .verify import summarize
@@ -169,6 +169,7 @@ def run(args) -> int:
     fs, explorer = compute.build(inp)
     if not args.fake_api:
         explorer = compute.keep_last(explorer, EXPLORER)
+        indicators.fetch_us()
     print(f"  Fact {len(fs.facts)}개 (결측 {sum(f.kind == 'missing' for f in fs.facts)})")
     site = Path(args.site) if args.site else SITE
     why = hold.reasons(inp, fs, report_cfg)
@@ -423,9 +424,9 @@ def main(argv=None) -> int:
         bad = 0
         from . import decision_page
 
-        for p in [site / "index.html", *sorted(site.glob("report.html")), *sorted(site.glob("performance.html")), *sorted((site / "w").glob("*.html"))]:
+        for p in [site / "index.html", *sorted(site.glob("performance.html")), *sorted((site / "w").glob("*.html"))]:
             text = p.read_text(encoding="utf-8")
-            probs = decision_page.check(text) if 'id="sec-mix"' in text else decision_page.check(text, "performance") if p.name == "performance.html" else render.check_page(text)
+            probs = decision_page.check(text) if p.name == "performance.html" else render.check_page(text)
             bad += bool(probs)
             print(f"{'FAIL' if probs else 'OK  '} {p.relative_to(site)} {'; '.join(probs)}")
         if (site / "explore.html").exists():
@@ -446,6 +447,7 @@ def main(argv=None) -> int:
                 fetch_public(inp, only={job[3] for job in failed})
             monthly, _, err = compute.build_series(inp)
             explorer = compute.keep_last(compute.explorer_json(inp, monthly, err), EXPLORER)
+            indicators.fetch_us()
     render.build_site(REPORTS, Path(a.site) if a.site else SITE, explorer, report_cfg)
     print(f"[kraw] 사이트 생성 → {Path(a.site) if a.site else SITE}{' (탐색기 포함)' if explorer else ''}")
     return 0

@@ -69,21 +69,23 @@ def test_chip_share_counts_preferred_shares():
     assert decide.chip_share(s) == 60.0
 
 
-def test_first_screen_and_report_page(tmp_path):
+def test_report_is_the_first_screen_and_decision_goes_to_portfolio(tmp_path):
     render.build_site(main.REPORTS, tmp_path, None, CFG)
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
-    assert decision_page.check(page) == [] and render.check_page((tmp_path / "report.html").read_text(encoding="utf-8")) == []
+    assert render.check_page(page) == [] and 'data-xp="main"' in page
+    assert 'url=index.html' in (tmp_path / "report.html").read_text(encoding="utf-8")          # 옛 주소
     pub = json.loads((tmp_path / "decision.json").read_text(encoding="utf-8"))
     assert sum(pub["target"].values()) == pytest.approx(100, abs=0.11) and len(pub["episodes"]) == 4
-    assert json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))["facts"][0]["label"] == "한국 주식"
+    assert pub["title"] and len(pub["steps"]) == 3 and len(pub["flips"]) == 3 and "손실 중" in pub["loss"] and pub["facts"][0]["label"] == "한국 주식"
+    assert json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))["facts"][0]["label"] == "코스피 1주"
 
 
-def test_page_handles_the_opposite_case():
+def test_decision_text_handles_the_opposite_case():
     d = decide.read(main.REPORTS)
     d = {**d, "gap": {k: 3.0 for k in d["gap"]}, "target": d["base"], "flip": {"gap": 3.0, "move": -3.2, "below": False},
          "r12": {"kr": 1.0, "us": 9.0}, "kr_share": 20, "contra": None}
-    page = decision_page.build(d, W52, ("index", "report", "performance", "history"), None)
-    assert "원래 몫대로" in page and "내리면" in page and 'id="sec-contra"' not in page and decision_page.check(page) == []
+    pub = decision_page.public(d, W52)
+    assert "원래 몫대로" in pub["title"] and "내리면" in pub["flips"][0]["title"] and pub["objections"] == []
     assert FactSheet.load(W52 / "factsheet.json").week == "2026-W52"
 
 
@@ -91,16 +93,18 @@ def test_pages_link_to_each_other_and_anchors_exist(tmp_path):
     render.build_site(main.REPORTS, tmp_path, None, CFG)
     import re
     pages = {p.name: p.read_text(encoding="utf-8") for p in tmp_path.glob("*.html")}
-    assert set(pages) == {"index.html", "report.html", "performance.html", "history.html"}
-    assert decision_page.check(pages["performance.html"], "performance") == []
+    assert set(pages) == {"index.html", "report.html", "explore.html", "performance.html", "history.html", "decisions.html"}
+    assert decision_page.check(pages["performance.html"], "performance") == [] and "계산한 값" in pages["decisions.html"]
     for name, page in pages.items():
+        if name == "report.html":
+            continue
         nav = page.split('class="ru-bar"')[1].split("</nav>")[0]
         assert nav.count('aria-current="page"') == 1, name
+        assert ('class="ru-market"' in nav) == (name not in ("performance.html", "decisions.html")), name
         for href in re.findall(r'href="((?:[a-z]+\.html)?(?:\?[^"#]*)?#?[a-z-]*)"', page.split("<main")[1]) + re.findall(r'href="([^"]+)"', nav):
             f, _, i = href.partition("#")
             f = f.partition("?")[0] or name
-            assert f in pages and (not i or f'id="{i}"' in pages[f]), (name, href)
-    assert "계산값" in pages["index.html"] and "손실 중" in pages["index.html"]
+            assert f.startswith("https://jihokim1108.github.io/") or f in pages and (not i or f'id="{i}"' in pages[f]), (name, href)
 
 
 def test_facts_only_report_shows_no_leftover_stance():

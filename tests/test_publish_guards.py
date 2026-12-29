@@ -52,7 +52,7 @@ def test_prompt_no_longer_asks_for_placeholder():
 
 def test_check_page_rejects_internal_text(tmp_path):
     render.build_site(main.REPORTS, tmp_path, None, CFG)
-    page = (tmp_path / "report.html").read_text(encoding="utf-8")
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert render.check_page(page) == []
     assert any("internal text" in x for x in render.check_page(page.replace("</h1>", " (계산 필요)</h1>", 1)))
 

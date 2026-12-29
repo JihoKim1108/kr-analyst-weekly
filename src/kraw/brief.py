@@ -156,7 +156,3 @@ def latest_facts(week_dir: Path, fs: FactSheet, num) -> dict:
     ch = changes(fs, week_dir, st, "반도체", num) if st else []
     return {"facts": [{"label": f["label"], "value": mark[f["cls"]] + f["value"]} for f in headline_facts(fs, num)],
             "change": f"{ch[0]['label']} {ch[0]['text']}" if ch and "시각" in ch[0]["label"] else None}
-
-
-def explorer_payload(explorer: dict) -> str:
-    return json.dumps(explorer, ensure_ascii=False)

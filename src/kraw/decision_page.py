@@ -1,4 +1,4 @@
-"""한국 첫 화면. 문장과 숫자는 코드가 만들고, 반대 의견만 AI가 쓴다."""
+"""포트폴리오의 비중 자료(decision.json)와 성과 화면. 문장과 숫자는 코드가 만들고, 반대 의견만 AI가 쓴다."""
 from __future__ import annotations
 
 import html
@@ -10,7 +10,7 @@ from . import decide_backtest as bt_mod
 from .factsheet import FactSheet
 
 SITE_URL = render.SITE_URL
-REQUIRED = {"index": ["sec-mix", "sec-flip", "sec-chip", "sec-week"], "performance": ["sec-record", "sec-drawdown", "sec-signals", "sec-live"]}
+REQUIRED = {"performance": ["sec-record", "sec-drawdown", "sec-signals", "sec-live"]}
 FIRST_MONTH = "2026-11"      # 첫 공개 결정의 근거 월. 그 전 달은 실제 결정이 아니라 계산값이다
 
 
@@ -70,7 +70,7 @@ def _f(fs: FactSheet, fid: str):
     return None if f is None or f.kind == "missing" or f.value is None else f
 
 
-def chip(d: dict, fs: FactSheet, has: tuple = ()) -> tuple[list[str], list[dict]]:
+def chip(d: dict, fs: FactSheet) -> tuple[list[str], list[dict]]:
     s = d.get("chip_share")
     text = []
     if s:
@@ -89,7 +89,7 @@ def chip(d: dict, fs: FactSheet, has: tuple = ()) -> tuple[list[str], list[dict]
         if fid == "D03" and f.context.get("band_pos"):
             note = "순자산의 몇 배에 거래되나"
         facts.append({"label": lab, "value": render.fmt(f, sign=fid == "M14"), "note": f"{note} · {f.as_of}".strip(" ·"),
-                      "href": "report.html#sec-deep" if fid != "M14" else "explore.html?s=mem,up" if "explore" in has else ""})
+                      "href": SITE_URL + ("index.html#sec-deep" if fid != "M14" else "explore.html?set=chip")})
     return text, facts
 
 
@@ -115,20 +115,6 @@ def record(bt: dict) -> list[dict]:
     return [{"name": n, "main": mk, "cagr": render.num(m[k]["전체"]["cagr"] * 100, 1, "%"), "mdd": render.num(m[k]["전체"]["mdd"] * 100, 1, "%")} for k, n, mk in rows]
 
 
-def week_facts(fs: FactSheet, has: tuple = ()) -> list[dict]:
-    out = []
-    ex = lambda s: f"explore.html?s={s}" if "explore" in has else "report.html#sec-macro"  # noqa: E731
-    href = {"S01": "report.html#sec-sector", "M05": ex("usd"), "M03": ex("ktb10"), "F01": "report.html#sec-flows"}
-    for fid, lab, key, kd, ku, note in (("S01", "코스피 한 주", "3m", 1, "%", "3개월"), ("M05", "원/달러", "chg_pct", 1, "%", "한 주"),
-                                        ("M03", "국고채 10년", "chg_bp", 0, "bp", "한 주"), ("F01", "외국인 순매수", "sum_12m", 1, "조원", "12개월 합계")):
-        f = _f(fs, fid)
-        if f is not None:
-            c = f.context.get(key)
-            tail = f" · {f.as_of}" if fid == "F01" else ""
-            out.append({"label": lab, "value": render.fmt(f, sign=fid in ("S01", "F01")), "note": (f"{note} {render.num(c, kd, ku, sign=True)}" if c is not None else "") + tail, "href": href[fid]})
-    return out
-
-
 def now_drawdown(d: dict) -> dict:
     """근거 월까지 규칙을 적용했을 때, 지금 최고점보다 얼마나 내려와 있나(전체 비중 기준)."""
     m = bt_mod.monthly_avg(longrun.load(), decide.load_us())
@@ -148,25 +134,9 @@ def _shell(kind: str, items: list, has: tuple, gen: str) -> dict:
     sources = ("<ul><li>한국은행 ECOS(코스피, 금리, 환율, 수출물가)</li><li>한국거래소 KRX OPEN API(한국거래소 통계정보, 가공값만 게시)</li><li>관세청 수출입 무역통계</li>"
                "<li>금융감독원 DART</li><li>미국 주식·금: Shiller 월자료, datasets/gold-prices</li></ul>")
     return {"bar": render.bar(kind, items, "", has), "ru_head": render.partial("head.html", ASSET=render.UI_REL),
-            "ru_header": render.partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=render.CUR, CUR_APT=""),
+            "ru_header": render.header(kind),
             "ru_footer": render.partial("site-footer.html", SOURCES=sources, DISCLAIMER="<p>투자 참고 자료이며 투자 권유가 아닙니다. 투자 결정과 결과의 책임은 투자자 본인에게 있습니다.</p>",
                                         GENERATED=f"<p>{html.escape(gen)}에 계산했습니다. 매주 토요일 자료를 새로 받고, 비중은 한 달에 한 번 바뀝니다.</p>")}
-
-
-def build(d: dict, week_dir, has: tuple, held: dict | None) -> str:
-    fs = FactSheet.load(week_dir / "factsheet.json")
-    meta = json.loads((week_dir / "meta.json").read_text(encoding="utf-8"))
-    rows = [{"id": a, "name": n, "v": d["target"][a], "now": pct(d["target"][a]), "prev": pct(d["prev_target"][a]),
-             "gap": pct(d["gap"].get(a), 1, True)} for a, n in decide.NAMES.items()]
-    ct, cf = chip(d, fs, has)
-    ev, _, _ = render.calendar_vm(fs, meta)
-    objections = [{k: re.sub(r"(\d)\.0%", r"\1%", v) for k, v in o.items()} for o in (d.get("contra") or {}).get("objections", [])]
-    items = [("sec-mix", "비중과 이유"), ("sec-flip", "언제 바뀌나"), ("sec-chip", "반도체")] + ([("sec-contra", "틀릴 수 있는 이유")] if objections else []) + [("sec-week", "이번 주 숫자")]
-    return render.tidy_text(render._env().get_template("decision.html.j2").render(
-        d=d, title=headline(d), desc=answer(d), page_url=SITE_URL, rows=rows, steps=steps(d), flips=flips(d), chip_text=ct, chip_facts=cf, objections=objections,
-        prev_label="지난달" if d["month"] > FIRST_MONTH else "지난달 계산값", dd_text=dd_text(d, now_drawdown(d)),
-        week_facts=week_facts(fs, has), events=[{"when": e["when_ko"], "event": e["event_ko"]} for e in ev[:4]], held=held,
-        **_shell("index", items, has, d["generated"])))
 
 
 def performance(d: dict, has: tuple) -> str:
@@ -193,7 +163,7 @@ def performance(d: dict, has: tuple) -> str:
         **_shell("performance", items, has, d["generated"])))
 
 
-def check(page: str, kind: str = "index") -> list[str]:
+def check(page: str, kind: str = "performance") -> list[str]:
     out = [f"missing #{i}" for i in ["site-header", "report-head", *REQUIRED[kind], "site-footer"] if f'id="{i}"' not in page]
     if "{{" in page or "Traceback" in page or ">None<" in page or "nan%" in page:
         out.append("internal text on page")
@@ -202,16 +172,14 @@ def check(page: str, kind: str = "index") -> list[str]:
     return out
 
 
-def latest(d: dict, week_dir, held: dict | None) -> dict:
-    """홈 카드용."""
+def public(d: dict, week_dir, held: dict | None = None) -> dict:
+    """홈페이지의 /portfolio/와 홈 카드가 읽는 값. 이유와 조건 문장까지 여기서 만든다."""
+    text, facts = chip(d, FactSheet.load(week_dir / "factsheet.json"))
+    objections = [{k: re.sub(r"(\d)\.0%", r"\1%", v) for k, v in o.items()} for o in (d.get("contra") or {}).get("objections", [])]
     t, p = d["target"], d["prev_target"]
     moved = [f"{decide.NAMES[a]} {pct(p[a])} → {pct(t[a])}" for a in ("kr", "us", "bond", "gold") if t[a] != p[a]]
-    return {"title": headline(d), "date": d["date"], "label": "한국 증시 · 이번 달 비중", "summary": answer(d), "url": SITE_URL,
-            "facts": [{"label": "한국 주식", "value": pct(t["kr"])}, {"label": "10개월 평균 대비", "value": pct(d["gap"]["kr"], 1, True)}],
-            "change": ", ".join(moved[:2]) or "비중 그대로", "published": d["generated"][:10], "corrected": False,
+    return {**{k: d.get(k) for k in ("date", "month", "generated", "target", "prev_target", "base", "gap", "kr_share", "chip_share", "usd", "won", "episodes")},
+            "title": headline(d), "answer": answer(d), "steps": steps(d), "flips": flips(d), "loss": dd_text(d, now_drawdown(d)), "chip_text": text, "chip_facts": facts,
+            "objections": objections, "prev_label": "지난달" if d["month"] > FIRST_MONTH else "지난달 계산값", "change": ", ".join(moved[:2]) or "비중 그대로",
+            "facts": [{"label": "한국 주식", "value": pct(t["kr"])}, {"label": "미국 주식", "value": pct(t["us"])}], "published": d["generated"][:10],
             **({"hold": {"week": held["week"], "reason": held["reason"], "at": held["at"]}} if held else {})}
-
-
-def public(d: dict) -> dict:
-    """/portfolio/ 계산기가 읽는 값."""
-    return {k: d.get(k) for k in ("date", "month", "generated", "target", "base", "gap", "kr_share", "chip_share", "usd", "won", "episodes")}

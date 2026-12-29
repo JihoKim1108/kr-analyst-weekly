@@ -148,6 +148,6 @@ def test_calendar_window_starts_at_publish_date():
 
 def test_published_week_shows_events_from_publish_date(tmp_path):
     render.build_site(main.REPORTS, tmp_path, None, CFG)
-    page = (tmp_path / "report.html").read_text(encoding="utf-8")
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
     sec = page[page.index('id="sec-calendar"'):page.index('id="sec-risk"')]
     assert "산업활동동향" in sec and "소비자물가동향" in sec and "일정 파일에 있는 공식 발표가 없습니다" not in sec

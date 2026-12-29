@@ -29,10 +29,10 @@
   <ul class="ru-facts" id="head-facts">{% if stance %}<li><span>{{ sector_name }} 시각</span><b><span class="ru-chip {{ stance_cls }}">{{ stance }}</span></b></li>{% endif %}{% for f in head_facts %}<li><span>{{ f.label }}</span><b class="ru-chg {{ f.cls }}">{{ f.value }}</b></li>{% endfor %}</ul>
   {% if changes %}<div class="kr-changes" id="changes"><h2>{% if prev_week %}직전 회차와 달라진 점 <span class="ru-muted">{{ prev_week }} 대비</span>{% else %}한 주 전과 달라진 점{% endif %}</h2><ul>{% for c in changes %}<li><b>{{ c.label }}</b> {{ c.text }}{% if c.chg %} <span class="ru-chg {{ c.cls }}">{{ c.chg }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
   {% if rules_html %}<div class="kr-changes"><h2>시각이 바뀌는 조건</h2><ul class="kr-rules">{% for r in rules_html %}<li>{{ r|safe }}</li>{% endfor %}</ul></div>{% endif %}
-  {% if stance and has_dec and latest %}<p class="kd-warn">이 회차의 반도체 의견은 비중에 반영되지 않습니다. 비중은 <a href="index.html">이번 달 비중</a>을 따릅니다.</p>{% endif %}
+  {% if stance and has_dec and latest %}<p class="kd-warn">이 회차의 반도체 의견은 비중에 반영되지 않습니다. 비중은 <a href="https://jihokim1108.github.io/portfolio/">포트폴리오</a>를 따릅니다.</p>{% endif %}
   {% if concl_full %}<details class="kr-more"><summary>결론 원문</summary><div>{{ concl_full|safe }}</div></details>{% endif %}
   {% if correction %}<details class="kr-more kr-corr" id="correction"><summary>정정 {{ correction.at }}: 무엇을 고쳤나</summary><p>{{ correction.text }}{% if correction.previous %} <a href="{{ base }}w/{{ correction.previous }}.html">정정 전 버전</a>{% endif %}</p></details>{% endif %}
-  <div class="ru-meta"><span>데이터 기준 {{ fs.data_date }}</span><span>생성 {{ meta.generated }}</span>{% if not latest %}<a href="{{ base }}{{ 'report.html' if has_dec else 'index.html' }}">최신 보고서</a>{% endif %}</div>
+  <div class="ru-meta"><span>데이터 기준 {{ fs.data_date }}</span><span>생성 {{ meta.generated }}</span>{% if not latest %}<a href="{{ base }}index.html">최신 보고서</a>{% endif %}</div>
   <div class="ru-actions">
     <button type="button" class="ru-btn" data-copy-target="summary-md">요약 복사</button>
     <button type="button" class="ru-btn" data-share="{{ page_url }}">링크 공유</button>
@@ -41,6 +41,13 @@
 </header>
 <script type="text/plain" id="summary-md">{{ summary_text }}</script>
 {% if key_points %}<section class="ru-keypoints" aria-labelledby="kp-title"><h2 id="kp-title">핵심 요약</h2><ol>{% for p in key_points %}<li>{{ p|safe }}</li>{% endfor %}</ol></section>{% endif %}
+{% if xp %}<section class="ru-section kr-sec" id="sec-chart">
+  <h2 class="ru-h2">주가와 수출</h2>
+  <figure class="xp-box xp-fig" data-xp="main" data-years="5"><svg role="img"></svg></figure>
+  <p><a href="explore.html">다른 경제지표 비교하기</a></p>
+</section>
+<script id="xp-data" type="application/json">{{ xp|safe }}</script>
+<script src="vendor/research-ui/v2/explorer.js" defer></script>{% endif %}
 {% macro folds(items) %}{% for f in items %}<details class="ru-details"><summary>{{ f.title }}</summary><div class="ru-details-body ru-body">{{ f.html|safe }}</div></details>{% endfor %}{% endmacro %}
 {% if stance %}<section class="ru-section kr-sec" id="sec-review">
   <h2 class="ru-h2">조건 점검: 무엇이 바뀌면 판단을 바꾸나</h2>

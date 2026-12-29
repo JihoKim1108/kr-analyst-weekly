@@ -12,7 +12,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from . import brief
 from . import calendar as kcal
-from . import charts, hold, shell_dom
+from . import charts, hold, indicators, shell_dom
 from . import thesis as th_mod
 from .factsheet import NEW_SINCE_LAST, NO_NEW, Fact, FactSheet
 
@@ -395,23 +395,33 @@ def tidy_plain(text: str) -> str:
     return _THOUSANDS_RE.sub(lambda m: f"{int(m.group(1)):,}{m.group(2)}", text)
 
 
-TABS = (("index", "index.html", "이번 달 비중"), ("report", "report.html", "주간 보고서"), ("explore", "explore.html", "경제지표"),
-        ("performance", "performance.html", "성과와 검증"), ("history", "history.html", "지난 기록"))
+HUB = "https://jihokim1108.github.io"
+US_URL = HUB + "/us-market-council/"
+# 투자 분석(한국 시장)과 포트폴리오는 이동 바가 다르다
+MARKET_TABS = (("report", "index.html", "주간 보고서"), ("explore", "explore.html", "경제지표"), ("history", "history.html", "지난 보고서"))
+PORTFOLIO_TABS = (("pf", HUB + "/portfolio/", "내 비중"), ("performance", "performance.html", "성과와 검증"), ("decisions", "decisions.html", "지난 비중"))
 
 
-def bar(kind: str, items: list[tuple[str, str]], base: str = "", has: tuple[str, ...] = tuple(t[0] for t in TABS)) -> str:
-    """공통 이동 바(research-ui .ru-bar): 왼쪽 페이지 탭, 오른쪽 이 페이지의 목차."""
-    li = "".join(f'<li><a href="{base}{"index.html" if k == "report" and "index" not in has else url}"{CUR if k == kind else ""}>{lab}</a></li>'
-                 for k, url, lab in TABS if k in has)
+def bar(kind: str, items: list[tuple[str, str]], base: str = "", has: tuple[str, ...] = ("report", "explore", "history")) -> str:
+    """공통 이동 바(research-ui .ru-bar): 왼쪽 시장과 페이지 탭, 오른쪽 이 페이지의 목차."""
+    pf = kind in ("performance", "decisions")
+    tabs = PORTFOLIO_TABS if pf else [t for t in MARKET_TABS if t[0] in has]
+    li = "".join(f'<li><a href="{url if url.startswith("http") else base + url}"{CUR if k == kind else ""}>{lab}</a></li>' for k, url, lab in tabs)
     ol = "".join(f'<li><a href="#{i}">{html.escape(lab)}</a></li>' for i, lab in items)
     jump = f'<details class="ru-jump"><summary><span class="ru-jump-now">목차</span></summary><ol>{ol}</ol></details>' if len(items) > 1 else ""
-    return f'<nav class="ru-bar" aria-label="한국 증시"><div class="ru-bar-in ru-wrap"><ul class="ru-tabs">{li}</ul>{jump}</div></nav>'
+    market = "" if pf else f'<div class="ru-market" role="group" aria-label="시장"><a href="{base}index.html" aria-current="true">한국</a><a href="{US_URL}">미국</a></div>'
+    return f'<nav class="ru-bar" aria-label="{"포트폴리오" if pf else "투자 분석"}"><div class="ru-bar-in ru-wrap">{market}<ul class="ru-tabs">{li}</ul>{jump}</div></nav>'
+
+
+def header(kind: str = "report") -> str:
+    pf = kind in ("performance", "decisions")
+    return partial("site-header.html", CUR_HOME="", CUR_PF=CUR if pf else "", CUR_INV="" if pf else CUR, CUR_APT="")
 
 
 CUR = ' aria-current="page"'
 
 
-def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[dict], latest: bool,
+def build_page(week_dir: Path, xp: str | None, cfg: dict, archive: list[dict], latest: bool,
                base: str = "", page_url: str = "", superseded: dict | None = None, held: dict | None = None,
                has: tuple[str, ...] = ("report", "explore", "history")) -> str:
     fs = FactSheet.load(week_dir / "factsheet.json")
@@ -504,8 +514,8 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
         stance=stance, stance_cls=STANCE_CLS.get(stance, "stance-none"), sector_name=sector_name, head_facts=brief.headline_facts(fs, num),
         changes=brief.changes(fs, week_dir, stance, sector_name, num), prev_week=prev.name if prev else "",
         checks=checks, has_reach=any(c["reach"] for c in checks), risk_titles=[x for x in map(plain, brief.list_titles(risk_body)) if not any(x == c["label"] for c in checks)],
-        heat_opt=("1m", "ytd"), held=held, review=review, has_dec="index" in has, has_explore="explore" in has, has_history="history" in has,
-        bar=bar("report" if latest else "history", report_items(stance, sector_name, "history" in has), base, has),
+        heat_opt=("1m", "ytd"), held=held, review=review, has_dec="performance" in has, has_explore="explore" in has, xp=xp, has_history="history" in has,
+        bar=bar("report" if latest else "history", report_items(stance, sector_name, "history" in has, bool(xp)), base, has),
         review_html=review_html, macro=macro, macro_head=macro_head, macro_lead=macro_lead, macro_folds=macro_folds, flows=flows,
         sector_head=sector_head, sector_lead=sector_lead, sector_folds=sector_folds, heat=heat, heat_cols=HEAT_COLS, deeps=deeps, cal_rows=cal_rows, cal=cal,
         cal_next=cal_next, cal_from=cal_from,
@@ -513,44 +523,56 @@ def build_page(week_dir: Path, explorer: dict | None, cfg: dict, archive: list[d
         cfg=cfg, archive=archive, latest=latest,
         base=base, page_url=page_url, summary_text=summary_text, correction=meta.get("correction"), superseded=superseded,
         ru_head=partial("head.html", ASSET=base + UI_REL),
-        ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"', CUR_APT=""),
+        ru_header=header(),
         ru_footer=partial("site-footer.html", SOURCES=sources, DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED=gen),
         order_ids=ORDER_IDS,
     )))
 
 
-def report_items(stance: str, sector: str, has_history: bool) -> list[tuple[str, str]]:
-    return [("report-head", "이번 주 요약")] + ([("sec-review", "조건 점검")] if stance else []) + [
+def report_items(stance: str, sector: str, has_history: bool, chart: bool = False) -> list[tuple[str, str]]:
+    return [("report-head", "이번 주 요약")] + ([("sec-chart", "주가와 수출")] if chart else []) + ([("sec-review", "조건 점검")] if stance else []) + [
         ("sec-macro", "금리·환율·물가"), ("sec-flows", "투자자별 매매"), ("sec-sector", "업종"), ("sec-deep", sector or "심층"),
         ("sec-calendar", "다음 주 일정"), ("sec-risk", "체크리스트"), ("sec-limits", "자료의 한계")] + ([] if has_history else [("sec-archive", "지난 보고서")])
 
 
-def history_page(archive: list[dict], decisions: list[dict], current: dict | None, cfg: dict, has: tuple[str, ...]) -> str:
+def _list_page(kind: str, title: str, desc: str, cfg: dict, has: tuple[str, ...], **kw) -> str:
+    return tidy_text(_env().get_template("history.html.j2").render(
+        kind=kind, title=title, desc=desc, page_url=f"{SITE_URL}{kind}.html", bar=bar(kind, [], "", has), ru_head=partial("head.html", ASSET=UI_REL),
+        ru_header=header(kind), ru_footer=partial("site-footer.html", SOURCES="<p>각 회차의 출처는 그 회차 페이지에 있습니다.</p>",
+                                                  DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED="<p>매주 토요일에 갱신합니다.</p>"), **kw))
+
+
+def history_page(archive: list[dict], cfg: dict, has: tuple[str, ...]) -> str:
+    return _list_page("history", "지난 보고서", "한국 주간 보고서 목록", cfg, has, archive=archive)
+
+
+def decisions_page(decisions: list[dict], current: dict, cfg: dict, has: tuple[str, ...]) -> str:
     from . import decide
 
     seg = lambda t: [{"id": a, "v": t[a], "t": num(t[a], 0 if float(t[a]).is_integer() else 1, "%")} for a in decide.NAMES]  # noqa: E731
     row = lambda d, t: {"date": d, "seg": seg(t), "text": ", ".join(f"{decide.NAMES[s['id']]} {s['t']}" for s in seg(t))}  # noqa: E731
-    items = ([("sec-decisions", "비중 결정")] if decisions else []) + [("sec-archive", "주간 보고서")]
-    return tidy_text(_env().get_template("history.html.j2").render(
-        title="지난 비중과 보고서", desc="지난 비중 결정과 주간 보고서 목록", page_url=SITE_URL + "history.html", names=list(decide.NAMES.items()),
-        decisions=[row(d["date"], d["target"]) for d in decisions], past=[row(h["month"], h["target"]) for h in reversed((current or {}).get("history", []))],
-        archive=archive, bar=bar("history", items, "", has), ru_head=partial("head.html", ASSET=UI_REL),
-        ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=CUR, CUR_APT=""),
-        ru_footer=partial("site-footer.html", SOURCES="<p>각 회차의 출처는 그 회차 페이지에 있습니다.</p>",
-                          DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED="<p>매주 토요일에 갱신합니다.</p>")))
+    return _list_page("decisions", "지난 비중", "달마다 정한 비중 기록", cfg, has, names=list(decide.NAMES.items()),
+                      decisions=[row(d["date"], d["target"]) for d in decisions], past=[row(h["month"], h["target"]) for h in reversed(current.get("history", []))])
 
 
-def explorer_page(explorer: dict, cfg: dict, has: tuple[str, ...] = ("report", "explore", "history")) -> str:
-    """지표 탐색기(별도 페이지). 본문에는 바로가기와 대표 차트만 남는다."""
+def explorer_page(xp: str, cfg: dict, has: tuple[str, ...] = ("report", "explore", "history")) -> str:
+    """경제지표 비교 화면. 차트는 미국 페이지와 같은 research-ui explorer.js가 그린다."""
     return tidy_text(_env().get_template("explore.html.j2").render(
-        explorer=brief.explorer_payload(explorer), bar=bar("explore", [("sec-explore", "비교 차트"), ("sec-pick", "다른 지표 고르기"), ("sec-grid", "전체 지표")], "", has), ru_head=partial("head.html", ASSET=UI_REL),
-        ru_header=partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"', CUR_APT=""),
-        ru_footer=partial("site-footer.html", SOURCES="<p>한국은행 ECOS, 관세청 수출입 무역통계(공공데이터포털)</p>",
+        xp=xp, bar=bar("explore", [("xp", "비교 차트"), ("sec-all", "전체 지표")], "", has), ru_head=partial("head.html", ASSET=UI_REL), ru_header=header(),
+        ru_footer=partial("site-footer.html", SOURCES="<p>한국은행 ECOS, 관세청 수출입 무역통계, FRED(미국 금리). 경기 수축기는 통계청 기준순환일입니다.</p>",
                           DISCLAIMER=f"<p>{html.escape(cfg['disclaimer'])}</p>", GENERATED="<p>보고서를 발행할 때 함께 갱신합니다.</p>")))
 
 
+MOVED = {"report.html": ("index.html", "주간 보고서")}      # 2026-12-30 메뉴를 바꾸기 전 주소
+
+
+def moved_page(to: str, label: str) -> str:
+    return (f'<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>{label}</title><link rel="canonical" href="{SITE_URL}{to}">'
+            f'<meta http-equiv="refresh" content="0; url={to}"><script>location.replace("{to}"+location.hash)</script></head><body><p><a href="{to}">{label}</a></p></body></html>')
+
+
 def check_explorer(page: str) -> list[str]:
-    out = [f"missing #{i}" for i in ("site-header", "sec-explore", "macro-data", "site-footer") if f'id="{i}"' not in page]
+    out = [f"missing #{i}" for i in ("site-header", "xp", "xp-data", "sec-all", "site-footer") if f'id="{i}"' not in page]
     if "{{" in page or "Traceback" in page:
         out.append("internal text on page")
     if shell_dom.skeleton(page) != shell_skeleton():
@@ -582,12 +604,7 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
 
     site.mkdir(parents=True, exist_ok=True)
     (site / "w").mkdir(exist_ok=True)
-    data = site / "data" / "macro_series.json"
-    if explorer is not None:
-        data.parent.mkdir(exist_ok=True)
-        data.write_text(json.dumps(explorer, ensure_ascii=False), encoding="utf-8")
-    elif data.exists():
-        explorer = json.loads(data.read_text(encoding="utf-8"))
+    explorer = explorer or indicators.saved()          # 새로 받지 않았으면 저장해 둔 값
     weeks = sorted((p for p in reports_dir.glob("*-W*") if (p / "report.md").exists()), reverse=True)
     # 정정 전 버전: reports/_superseded/<주>-v<n>/ (정정 재발행 때 원본을 옮겨 둔 것)
     old = sorted((p for p in (reports_dir / "_superseded").glob("*-W*-v*") if (p / "report.md").exists()), reverse=True) \
@@ -600,28 +617,30 @@ def build_site(reports_dir: Path, site: Path, explorer: dict | None, cfg: dict) 
             if o.name.rsplit("-v", 1)[0] == p.name:
                 archive.append(_archive_entry(o, superseded_of=f"{p.name} 정정 전({o.name.rsplit('-v', 1)[1]}판)"))
     dec = decide.read(reports_dir)
-    has = (("index",) if dec else ()) + ("report",) + (("explore",) if explorer else ()) + (("performance",) if dec else ()) + ("history",)
+    has = ("report",) + (("explore",) if explorer else ()) + ("history",) + (("performance",) if dec else ())
+    xp = indicators.dump(indicators.payload(explorer, (dec or {}).get("month"))) if explorer else None
     for i, p in enumerate(weeks):
         sub = build_page(p, None, cfg, archive, latest=False, base="../", page_url=f"{SITE_URL}w/{p.name}.html", has=has)
         (site / "w" / f"{p.name}.html").write_text(sub, encoding="utf-8")
         if i == 0:
-            page = build_page(p, explorer, cfg, archive, latest=True, base="", page_url=SITE_URL + ("report.html" if dec else ""), held=held, has=has)
-            name = "report.html" if dec else "index.html"      # 비중 자료가 있으면 첫 화면은 비중, 보고서는 report.html
-            (site / name).write_text(page, encoding="utf-8")
+            page = build_page(p, xp, cfg, archive, latest=True, base="", page_url=SITE_URL, held=held, has=has)
+            (site / "index.html").write_text(page, encoding="utf-8")
+            for name, (to, label) in MOVED.items():
+                (site / name).write_text(moved_page(to, label), encoding="utf-8")
             if dec:
-                (site / "index.html").write_text(decision_page.build(dec, p, has, held), encoding="utf-8")
                 (site / "performance.html").write_text(decision_page.performance(dec, has), encoding="utf-8")
-                (site / "decision.json").write_text(json.dumps(decision_page.public(dec), ensure_ascii=False), encoding="utf-8")
-            if explorer:
-                (site / "explore.html").write_text(explorer_page(explorer, cfg, has), encoding="utf-8")
-            (site / "latest.json").write_text(json.dumps(decision_page.latest(dec, p, held) if dec else latest_json(p, held), ensure_ascii=False, indent=1), encoding="utf-8")
+                (site / "decision.json").write_text(json.dumps(decision_page.public(dec, p, held), ensure_ascii=False), encoding="utf-8")
+                log = sorted((reports_dir / "decisions").glob("*.json"), reverse=True)
+                (site / "decisions.html").write_text(decisions_page([json.loads(x.read_text(encoding="utf-8")) for x in log], dec, cfg, has), encoding="utf-8")
+            if xp:
+                (site / "explore.html").write_text(explorer_page(xp, cfg, has), encoding="utf-8")
+            (site / "latest.json").write_text(json.dumps(latest_json(p, held), ensure_ascii=False, indent=1), encoding="utf-8")
     for o in old:
         current = o.name.rsplit("-v", 1)[0]
         sup = {"current": f"../w/{current}.html", "week": current}
         page = build_page(o, None, cfg, archive, latest=False, base="../", page_url=f"{SITE_URL}w/{o.name}.html", superseded=sup, has=has)
         (site / "w" / f"{o.name}.html").write_text(page, encoding="utf-8")
-    log = sorted((reports_dir / "decisions").glob("*.json"), reverse=True) if dec else []
-    (site / "history.html").write_text(history_page(archive, [json.loads(x.read_text(encoding="utf-8")) for x in log], dec, cfg, has), encoding="utf-8")
+    (site / "history.html").write_text(history_page(archive, cfg, has), encoding="utf-8")
     dst = site / UI_REL
     if dst.exists():
         shutil.rmtree(dst)
@@ -681,6 +700,6 @@ def style_page_problems(page: str) -> list[str]:
 
 def shell_skeleton() -> list:
     """Header/footer skeleton of the vendored partials (identical to the hub's by hash check)."""
-    return shell_dom.skeleton(shell_dom.fill_partials(partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR="", CUR_APT=""),
+    return shell_dom.skeleton(shell_dom.fill_partials(partial("site-header.html", CUR_HOME="", CUR_PF="", CUR_INV="", CUR_APT=""),
                                                       partial("site-footer.html", SOURCES="<p>x</p>",
                                                               DISCLAIMER="<p>x</p>", GENERATED="<p>x</p>")))

@@ -426,3 +426,14 @@ html.js .ru-fn-list { display: none; }
   .ru-jump ol a { min-height: 44px; }
 }
 @media print { .ru-bar { display: none; } }
+
+/* ── v2.3: 이동 바 왼쪽의 시장 바꾸기(한국·미국) ── */
+.ru-market { display: flex; align-items: center; gap: 2px; flex: none; margin: 0; padding: 0 var(--ru-s4) 0 0; border-right: 1px solid var(--ru-border); }
+.ru-market a { display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; font-size: var(--ru-fs-14); font-weight: 700; color: var(--ru-text-2); text-decoration: none; }
+.ru-market a:hover { color: var(--ru-text); background: var(--ru-surface-2); }
+.ru-market a[aria-current] { color: var(--ru-bg); background: var(--ru-text); }
+.ru-market a:focus-visible { outline: 2px solid var(--ru-focus); outline-offset: 2px; }
+.ru-market + .ru-tabs { padding-left: var(--ru-s3); }
+.ru-hub-card[data-c="pf"] { --c: var(--ru-accent-2); --cbg: color-mix(in srgb, var(--ru-accent-2) 12%, transparent); }
+@media (max-width: 640px) { .ru-market { padding-right: var(--ru-s2); } .ru-market a { padding: 0 9px; height: 36px; } .ru-market + .ru-tabs { padding-left: 0; } .ru-bar-in { gap: var(--ru-s2); } }
+@media (min-width: 1040px) { .ru-hub-grid:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

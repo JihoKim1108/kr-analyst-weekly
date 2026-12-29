@@ -55,3 +55,10 @@ def _reset_host_breaker(monkeypatch, tmp_path):
     Http.reset()
     yield
     Http.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_fred(monkeypatch):
+    """테스트는 네트워크 없이 돈다. 저장된 미국 금리를 쓴다."""
+    from kraw import indicators
+    monkeypatch.setattr(indicators, "fetch_us", lambda *a, **k: None)

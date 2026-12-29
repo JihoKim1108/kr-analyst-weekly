@@ -109,7 +109,8 @@ class MockLLM:
         d = {f.id: f for f in self._f("D")}
         rel = d.get("D02")
         stance = "중립" if rel is None or rel.value is None else ("우호" if rel.value > 0 else "비우호")
-        out = [f"## 심층: {name}", f"시각: {stance}", "### 현황"]
+        facts_only = "사실과 그 뜻만 쓴다" in user
+        out = [f"## 심층: {name}"] + ([] if facts_only else [f"시각: {stance}"]) + ["### 현황"]
         s = []
         if d.get("D01") and d["D01"].kind != "missing":
             s.append(f"바스켓은 주간 {_v(d['D01'])}%, 3개월 {_v(d['D01'], '3m')}% 움직였다[D01].")
@@ -133,6 +134,8 @@ class MockLLM:
         if d.get("D07") and d["D07"].kind != "missing":
             out.append(f"[관찰] 섹터 영업이익률은 {d['D07'].as_of} {_v(d['D07'])}%이고 2016년 이후 백분위는 {_v(d['D07'], 'pct_rank')}다[D07]. "
                        "[해석] 수출 증가는 실적 개선의 필요조건이지만 충분조건은 아니다.")
+        if facts_only:
+            return "\n\n".join(out + ["### 다른 지표와의 관계\n\n[해석] 수출과 섹터 주가가 함께 움직이는지는 이 데이터로 인과를 확인할 수 없다."])
         out.append("### 매크로 연결\n\n[해석] 수출과 섹터 상대강도가 함께 움직이는지는 이 데이터로 인과를 확인할 수 없다.")
         out.append("### 반증 조건\n\n[전망] 기본 반증 조건을 다음 주에 기계적으로 점검한다.")
         th = {}
@@ -173,4 +176,4 @@ class MockLLM:
         b.append(f"- 메모리 수출 증가율은 {_v(g['M14'])}%다[M14]." if g.get("M14") and g["M14"].kind != "missing" else "- 수출 데이터는 결측이다.")
         rel = g.get("D02")
         stance = "중립" if rel is None or rel.value is None else ("우호" if rel.value > 0 else "비우호")
-        return f"# 모의 보고서 — 파이프라인 점검용\n\n" + "\n".join(b) + f"\n\n결론: 반도체 시각은 {stance}다. 모의 응답이다."
+        return f"# 모의 보고서 — 파이프라인 점검용\n\n" + "\n".join(b) + f"\n\n결론: 이번 주 모의 응답이다."

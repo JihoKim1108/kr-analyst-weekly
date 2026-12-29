@@ -1,0 +1,31 @@
+{% extends "_kr_base.html.j2" %}
+{% block content %}
+<header class="ru-report-head" id="report-head">
+  <p class="ru-eyebrow"><span class="ru-badge kr-badge">성과와 검증</span><span class="kr-eyebrow-date">{{ d.date }} 기준</span></p>
+  <h1 class="ru-title">{{ title }}</h1>
+  <p class="ru-answer">{{ desc }}</p>
+</header>
+<section class="ru-section kr-sec" id="sec-record">
+  <h2 class="ru-h2">규칙의 성적</h2>
+  <table class="kd-table kd-rec"><thead><tr><th scope="col">{{ span }}, 원화 기준</th><th scope="col" class="num">연 수익률</th><th scope="col" class="num">최대 손실</th></tr></thead><tbody>
+  {% for r in record %}<tr{% if r.main %} class="main"{% endif %}><th scope="row">{{ r.name }}</th><td class="num">{{ r.cagr }}</td><td class="num">{{ r.mdd }}</td></tr>
+  {% endfor %}</tbody></table>
+  {% for t in record_text %}<p class="kd-p">{{ t }}</p>{% endfor %}
+</section>
+<section class="ru-section kr-sec" id="sec-drawdown">
+  <h2 class="ru-h2">한국 주식만 보면</h2>
+  <p class="kd-p">{{ kr_text }}</p>
+  <div class="ru-charts kr-charts">{{ chart|safe }}</div>
+</section>
+<section class="ru-section kr-sec" id="sec-signals">
+  <h2 class="ru-h2">자주 듣는 신호, 실제로 통했을까</h2>
+  <table class="kd-table kd-sig"><thead><tr><th scope="col">신호</th><th scope="col">과거 결과</th><th scope="col">쓰는가</th></tr></thead><tbody>
+  {% for s in signals %}<tr><th scope="row">{{ s.name }}</th><td>{{ s.result }}</td><td>{{ s.use }}</td></tr>
+  {% endfor %}</tbody></table>
+</section>
+<section class="ru-section kr-sec" id="sec-live">
+  <h2 class="ru-h2">공개한 뒤의 성과</h2>
+  <p class="kd-p">{{ live_text }}</p>
+  <p class="ru-small ru-muted">세금과 상품 보수는 뺐습니다. 과거 성적이 앞으로도 이어진다는 보장은 없습니다. <a href="https://github.com/JihoKim1108/kr-analyst-weekly/blob/main/docs/decision/BACKTEST.md">검증 방법과 전체 결과</a></p>
+</section>
+{% endblock %}

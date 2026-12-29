@@ -117,15 +117,14 @@ def test_dry_run_end_to_end(tmp_path, monkeypatch):
     assert vr["ok"] and vr["numbers_checked"] > 20
     f = json.loads((wk / "factsheet.json").read_text())
     assert {x["id"][0] for x in f["facts"]} >= {"M", "S", "D"}
-    th = json.loads((wk / "thesis.json").read_text())
     from kraw import thesis
-    assert th["version"] == 2 and thesis.flat(thesis.parse(th))[0]["falsify"]["fact_label"]
+    assert thesis.flat(thesis.load(wk / "thesis.json")) == []       # 의견을 쓰지 않는 회차
     html = (tmp_path / "site" / "index.html").read_text()
-    for must in ("KRX OPEN API", "투자 권유가 아니다", 'class="ru-fn-btn"', "경제지표 탐색기", "모의 데이터", "숫자 대조",
+    for must in ("KRX OPEN API", "투자 권유가 아니다", 'class="ru-fn-btn"', "경제지표", "모의 데이터", "숫자 대조",
                  'id="sec-flows"', 'id="sec-calendar"', 'id="chart-pbr-band"', 'id="chart-opm"'):
         assert must in html, must
     from kraw.render import check_page
-    assert check_page(html) == []
+    assert check_page(html) == [] and 'id="sec-review"' not in html and "비우호" not in html
     assert json.loads((tmp_path / "site" / "latest.json").read_text())["date"] == "2026-12-04"
     ex = json.loads((tmp_path / "site" / "data" / "macro_series.json").read_text())
     assert len(ex["series"]) >= 34 and not any("KRX" in s["s"] for s in ex["series"])

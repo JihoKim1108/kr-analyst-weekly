@@ -26,6 +26,7 @@ KEYS = ["ECOS_API_KEY", "KRX_API_KEY", "DART_API_KEY", "DATA_GO_KR_KEY", "ANTHRO
 
 
 HELD, SKIPPED = 4, 5   # run의 종료 코드: 발행 보류 / 이미 발행된 주라 건너뜀
+EXPLORER = ROOT / "data" / "explorer.json"      # 탐색기 지난 값(새로 받지 못한 지표를 메운다)
 
 
 def load_cfg() -> tuple[dict, dict, dict]:
@@ -127,6 +128,8 @@ def fetch_all(series_cfg, sectors_cfg, report_cfg, dd: date, reports_dir: Path =
     env = os.environ.get
     week = week_of(dd)
     prev_fs, prev_th = previous(week, reports_dir)
+    if not report_cfg.get("opinion", True):
+        prev_th = []      # 의견을 내지 않으므로 지난주 판단 점검도 없다
     inp = compute.Inputs(series_cfg, sectors_cfg, dd, week, prev=prev_fs, prev_thesis=prev_th,
                          calendar=kcal.load()["events"], thesis_history=condition_history(week, reports_dir))
     Http.reset()
@@ -164,6 +167,8 @@ def run(args) -> int:
     inp.publish_date = dd if args.fake_api else now.date()   # 늦게 내거나 다시 낼 때도 앞으로의 일정이 나오게
     print("[2/5] compute")
     fs, explorer = compute.build(inp)
+    if not args.fake_api:
+        explorer = compute.keep_last(explorer, EXPLORER)
     print(f"  Fact {len(fs.facts)}개 (결측 {sum(f.kind == 'missing' for f in fs.facts)})")
     site = Path(args.site) if args.site else SITE
     why = hold.reasons(inp, fs, report_cfg)
@@ -418,9 +423,9 @@ def main(argv=None) -> int:
         bad = 0
         from . import decision_page
 
-        for p in [site / "index.html", *sorted(site.glob("report.html")), *sorted((site / "w").glob("*.html"))]:
+        for p in [site / "index.html", *sorted(site.glob("report.html")), *sorted(site.glob("performance.html")), *sorted((site / "w").glob("*.html"))]:
             text = p.read_text(encoding="utf-8")
-            probs = decision_page.check(text) if 'id="sec-mix"' in text else render.check_page(text)
+            probs = decision_page.check(text) if 'id="sec-mix"' in text else decision_page.check(text, "performance") if p.name == "performance.html" else render.check_page(text)
             bad += bool(probs)
             print(f"{'FAIL' if probs else 'OK  '} {p.relative_to(site)} {'; '.join(probs)}")
         if (site / "explore.html").exists():
@@ -435,9 +440,12 @@ def main(argv=None) -> int:
         if weeks:
             dd = date.fromisoformat(json.loads((weeks[-1] / "meta.json").read_text(encoding="utf-8"))["data_date"])
             inp = compute.Inputs(series_cfg, sectors_cfg, dd, weeks[-1].name)
-            retry_public(inp, fetch_public(inp))
+            failed = retry_public(inp, fetch_public(inp))
+            if failed:          # 한국은행이 가끔 빈 응답을 준다 → 잠시 뒤 그 지표만 한 번 더
+                Http.sleep(20)
+                fetch_public(inp, only={job[3] for job in failed})
             monthly, _, err = compute.build_series(inp)
-            explorer = compute.explorer_json(inp, monthly, err)
+            explorer = compute.keep_last(compute.explorer_json(inp, monthly, err), EXPLORER)
     render.build_site(REPORTS, Path(a.site) if a.site else SITE, explorer, report_cfg)
     print(f"[kraw] 사이트 생성 → {Path(a.site) if a.site else SITE}{' (탐색기 포함)' if explorer else ''}")
     return 0

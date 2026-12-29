@@ -8,7 +8,7 @@ import yaml
 from kraw import compute, main, reach, render, thesis, verify
 from kraw.factsheet import Fact, FactSheet
 
-CFG = yaml.safe_load((main.ROOT / "config/report.yaml").read_text(encoding="utf-8"))
+CFG = {**yaml.safe_load((main.ROOT / "config/report.yaml").read_text(encoding="utf-8")), "opinion": True}    # 의견을 쓰던 회차의 검사
 SECT = yaml.safe_load((main.ROOT / "config/sectors.yaml").read_text(encoding="utf-8"))
 # 2026-11까지 공개된 메모리(HS 854232) 수출 증가율·단가 대용치 증가율(사이트 탐색기 값)
 MEM = [65.9, 51.2, 40.1, 5.0, -8.7, 16.1, 17.7, 28.4, 16.7, 30.3, 40.9, 34.9, 42.9, 57.7, 69.8, 154.1, 234.6, 210.1, 261.6, 240.1, 252.8, 270.4, 289.3, 302.2, 286.3, 296.6]
@@ -94,7 +94,7 @@ def test_defaults_have_direction_and_published_labels_exist(tmp_path):
     d16 = f.get("D16")
     assert d16.context["cap_part"] + d16.context["equity_part"] == pytest.approx(d16.value, abs=0.11)
     page = (tmp_path / "s/index.html").read_text(encoding="utf-8")
-    assert 'id="chart-pbr-bridge"' in page and "다음 발표에 닿을 수 있나" in page
+    assert 'id="chart-pbr-bridge"' in page
     assert render.check_page(page) == []
 
 

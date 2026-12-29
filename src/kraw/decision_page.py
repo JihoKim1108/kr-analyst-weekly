@@ -5,11 +5,13 @@ import html
 import json
 import re
 
-from . import charts, decide, render
+from . import charts, decide, longrun, render
+from . import decide_backtest as bt_mod
 from .factsheet import FactSheet
 
 SITE_URL = render.SITE_URL
-REQUIRED = ["site-header", "report-head", "sec-mix", "sec-flip", "sec-chip", "sec-signals", "sec-record", "sec-week", "site-footer"]
+REQUIRED = {"index": ["sec-mix", "sec-flip", "sec-chip", "sec-week"], "performance": ["sec-record", "sec-drawdown", "sec-signals", "sec-live"]}
+FIRST_MONTH = "2026-11"      # 첫 공개 결정의 근거 월. 그 전 달은 실제 결정이 아니라 계산값이다
 
 
 def pct(v: float | None, d: int = 1, sign: bool = False) -> str:
@@ -68,7 +70,7 @@ def _f(fs: FactSheet, fid: str):
     return None if f is None or f.kind == "missing" or f.value is None else f
 
 
-def chip(d: dict, fs: FactSheet) -> tuple[list[str], list[dict]]:
+def chip(d: dict, fs: FactSheet, has: tuple = ()) -> tuple[list[str], list[dict]]:
     s = d.get("chip_share")
     text = []
     if s:
@@ -86,7 +88,8 @@ def chip(d: dict, fs: FactSheet) -> tuple[list[str], list[dict]]:
             note = "2016년 이후 가장 높음" if f.context["pct_rank"] >= 1 else ""
         if fid == "D03" and f.context.get("band_pos"):
             note = "순자산의 몇 배에 거래되나"
-        facts.append({"label": lab, "value": render.fmt(f, sign=fid == "M14"), "note": f"{note} · {f.as_of}".strip(" ·")})
+        facts.append({"label": lab, "value": render.fmt(f, sign=fid == "M14"), "note": f"{note} · {f.as_of}".strip(" ·"),
+                      "href": "report.html#sec-deep" if fid != "M14" else "explore.html?s=mem,up" if "explore" in has else ""})
     return text, facts
 
 
@@ -112,54 +115,86 @@ def record(bt: dict) -> list[dict]:
     return [{"name": n, "main": mk, "cagr": render.num(m[k]["전체"]["cagr"] * 100, 1, "%"), "mdd": render.num(m[k]["전체"]["mdd"] * 100, 1, "%")} for k, n, mk in rows]
 
 
-def week_facts(fs: FactSheet) -> list[dict]:
+def week_facts(fs: FactSheet, has: tuple = ()) -> list[dict]:
     out = []
+    ex = lambda s: f"explore.html?s={s}" if "explore" in has else "report.html#sec-macro"  # noqa: E731
+    href = {"S01": "report.html#sec-sector", "M05": ex("usd"), "M03": ex("ktb10"), "F01": "report.html#sec-flows"}
     for fid, lab, key, kd, ku, note in (("S01", "코스피 한 주", "3m", 1, "%", "3개월"), ("M05", "원/달러", "chg_pct", 1, "%", "한 주"),
                                         ("M03", "국고채 10년", "chg_bp", 0, "bp", "한 주"), ("F01", "외국인 순매수", "sum_12m", 1, "조원", "12개월 합계")):
         f = _f(fs, fid)
         if f is not None:
             c = f.context.get(key)
             tail = f" · {f.as_of}" if fid == "F01" else ""
-            out.append({"label": lab, "value": render.fmt(f, sign=fid in ("S01", "F01")), "note": (f"{note} {render.num(c, kd, ku, sign=True)}" if c is not None else "") + tail})
+            out.append({"label": lab, "value": render.fmt(f, sign=fid in ("S01", "F01")), "note": (f"{note} {render.num(c, kd, ku, sign=True)}" if c is not None else "") + tail, "href": href[fid]})
     return out
 
 
-def build(d: dict, week_dir, cfg: dict, explorer: bool, held: dict | None) -> str:
-    bt = json.loads(decide.TEST_PATH.read_text(encoding="utf-8"))
+def now_drawdown(d: dict) -> dict:
+    """근거 월까지 규칙을 적용했을 때, 지금 최고점보다 얼마나 내려와 있나(전체 비중 기준)."""
+    m = bt_mod.monthly_avg(longrun.load(), decide.load_us())
+    v = (1 + bt_mod.simulate(m[m.index <= d["month"]], bt_mod.mix_rule(tilt=True), 1, 0.002)).cumprod()
+    x = v / v.cummax() - 1
+    return {"now": round(float(x.iloc[-1]) * 100, 1), "worst": round(float(x.min()) * 100, 1), "month": x.index[-1]}
+
+
+def dd_text(d: dict, n: dict) -> str:
+    if n["now"] > -5:
+        return f"과거에 이 규칙으로 가장 크게 잃은 때는 최고점보다 {pct(abs(n['worst']), 0)} 낮았습니다."
+    tail = " 1996년 이후 가장 큰 손실입니다." if n["now"] <= n["worst"] else ""
+    return f"이 규칙도 지금 손실 중입니다. {month_ko(n['month'])} 기준으로 최고점보다 {pct(abs(n['now']), 0)} 낮습니다.{tail}"
+
+
+def _shell(kind: str, items: list, has: tuple, gen: str) -> dict:
+    sources = ("<ul><li>한국은행 ECOS(코스피, 금리, 환율, 수출물가)</li><li>한국거래소 KRX OPEN API(한국거래소 통계정보, 가공값만 게시)</li><li>관세청 수출입 무역통계</li>"
+               "<li>금융감독원 DART</li><li>미국 주식·금: Shiller 월자료, datasets/gold-prices</li></ul>")
+    return {"bar": render.bar(kind, items, "", has), "ru_head": render.partial("head.html", ASSET=render.UI_REL),
+            "ru_header": render.partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=render.CUR, CUR_APT=""),
+            "ru_footer": render.partial("site-footer.html", SOURCES=sources, DISCLAIMER="<p>투자 참고 자료이며 투자 권유가 아닙니다. 투자 결정과 결과의 책임은 투자자 본인에게 있습니다.</p>",
+                                        GENERATED=f"<p>{html.escape(gen)}에 계산했습니다. 매주 토요일 자료를 새로 받고, 비중은 한 달에 한 번 바뀝니다.</p>")}
+
+
+def build(d: dict, week_dir, has: tuple, held: dict | None) -> str:
     fs = FactSheet.load(week_dir / "factsheet.json")
     meta = json.loads((week_dir / "meta.json").read_text(encoding="utf-8"))
     rows = [{"id": a, "name": n, "v": d["target"][a], "now": pct(d["target"][a]), "prev": pct(d["prev_target"][a]),
              "gap": pct(d["gap"].get(a), 1, True)} for a, n in decide.NAMES.items()]
-    ct, cf = chip(d, fs)
-    dd, r1 = bt["drawdown"], bt["r1"]["table"]
+    ct, cf = chip(d, fs, has)
+    ev, _, _ = render.calendar_vm(fs, meta)
+    objections = [{k: re.sub(r"(\d)\.0%", r"\1%", v) for k, v in o.items()} for o in (d.get("contra") or {}).get("objections", [])]
+    items = [("sec-mix", "비중과 이유"), ("sec-flip", "언제 바뀌나"), ("sec-chip", "반도체")] + ([("sec-contra", "틀릴 수 있는 이유")] if objections else []) + [("sec-week", "이번 주 숫자")]
+    return render.tidy_text(render._env().get_template("decision.html.j2").render(
+        d=d, title=headline(d), desc=answer(d), page_url=SITE_URL, rows=rows, steps=steps(d), flips=flips(d), chip_text=ct, chip_facts=cf, objections=objections,
+        prev_label="지난달" if d["month"] > FIRST_MONTH else "지난달 계산값", dd_text=dd_text(d, now_drawdown(d)),
+        week_facts=week_facts(fs, has), events=[{"when": e["when_ko"], "event": e["event_ko"]} for e in ev[:4]], held=held,
+        **_shell("index", items, has, d["generated"])))
+
+
+def performance(d: dict, has: tuple) -> str:
+    bt = json.loads(decide.TEST_PATH.read_text(encoding="utf-8"))
+    dd, r1, m, now = bt["drawdown"], bt["r1"]["table"], bt["mix"]["table"], now_drawdown(d)
     n = lambda k: render.num(abs(r1[k]["전체"]["mdd"]) * 100, 0, "%")  # noqa: E731
+    p = lambda k, f, dg=1: render.num(abs(m[k]["전체"][f]) * 100, dg, "%")  # noqa: E731
     chart = charts.line_chart("chart-drawdown", f"코스피를 계속 들고 있으면 최대 {n('hold')}, 규칙대로면 {n('rule')}까지 내려갔다",
                               "그때까지의 최고점보다 얼마나 내려갔나(%, 분기마다 가장 나빴던 달)", "자료: 한국은행 ECOS, 코드 계산",
                               [{"series": [charts.ser("규칙대로", "규칙", "%", 0, dd["labels"], dd["rule"]),
                                            charts.ser("계속 보유", "보유", "%", 0, dd["labels"], dd["hold"])]}])
     lv = d.get("live")
-    live = (f"공개 후({month_ko(lv['from'])}~{month_ko(lv['to'])}) 성과는 이 비중 {pct(lv['rule'], 1, True)}, 코스피 {pct(lv['kospi'], 1, True)}, "
-            f"S&P 500 {pct(lv['sp500'], 1, True)}입니다." if lv else "공개 후 성과는 2027년 1월부터 쌓입니다.")
-    m = bt["mix"]["table"]
-    text = (f"S&P 500만 들고 있었다면 수익률은 더 높았습니다({render.num(m['sp500_krw']['전체']['cagr'] * 100, 1, '%')}). "
-            f"대신 가장 나빴을 때 {render.num(abs(m['sp500_krw']['전체']['mdd']) * 100, 0, '%')}를 잃었습니다. 이 규칙의 목적은 최고 수익이 아니라, 크게 잃지 않고 계속 투자하는 것입니다. "
-            "한국을 빼고 미국 주식만 담아도 과거 성적은 비슷했고 손실은 더 작았습니다. 한국 주식은 수익을 높이려는 것이 아니라 한 나라에 몰지 않으려고 넣습니다.")
-    ev, _, _ = render.calendar_vm(fs, meta)
-    sources = ("<ul><li>한국은행 ECOS(코스피, 금리, 환율, 수출물가)</li><li>한국거래소 KRX OPEN API(한국거래소 통계정보, 가공값만 게시)</li><li>관세청 수출입 무역통계</li>"
-               "<li>금융감독원 DART</li><li>미국 주식·금: Shiller 월자료, datasets/gold-prices</li></ul>")
-    page = render._env().get_template("decision.html.j2").render(
-        d=d, headline=headline(d), answer=answer(d), rows=rows, steps=steps(d), flips=flips(d), chip_text=ct, chip_facts=cf,
-        objections=[{k: re.sub(r"(\d)\.0%", r"\1%", v) for k, v in o.items()} for o in (d.get("contra") or {}).get("objections", [])], signals=signals(bt), record=record(bt), record_text=text, live_text=live,
-        span=f"{bt['span'][0][:4]}년 이후", chart=chart, week_facts=week_facts(fs), events=[{"when": e["when_ko"], "event": e["event_ko"]} for e in ev[:4]],
-        explorer=explorer, held=held, page_url=SITE_URL, ru_head=render.partial("head.html", ASSET=render.UI_REL),
-        ru_header=render.partial("site-header.html", CUR_HOME="", CUR_US="", CUR_KR=' aria-current="page"', CUR_APT=""),
-        ru_footer=render.partial("site-footer.html", SOURCES=sources, DISCLAIMER="<p>투자 참고 자료이며 투자 권유가 아닙니다. 투자 결정과 결과의 책임은 투자자 본인에게 있습니다.</p>",
-                                 GENERATED=f"<p>{html.escape(d['generated'])}에 계산했습니다. 매주 토요일 자료를 새로 받고, 비중은 한 달에 한 번 바뀝니다.</p>"))
-    return render.tidy_text(page)
+    live = (f"{month_ko(lv['from'])}부터 {month_ko(lv['to'])}까지 이 비중은 {pct(lv['rule'], 1, True)}, 코스피는 {pct(lv['kospi'], 1, True)}, "
+            f"S&P 500은 {pct(lv['sp500'], 1, True)}입니다." if lv else "2027년 1월부터 쌓입니다. 과거 검증보다 이 기록이 더 믿을 만한 시험입니다.")
+    a, b = abs(dd["rule"][-1]), abs(dd["hold"][-1])
+    kr = f"외환위기와 금융위기처럼 길게 내린 때는 손실을 크게 줄였습니다. 지금은 규칙대로 해도 최고점보다 {a:.0f}% 낮아, 계속 보유({b:.0f}%)와 " + \
+         ("큰 차이가 없습니다. 짧고 급한 하락에는 늦게 반응하기 때문입니다." if b - a < 8 else "차이가 있습니다.")
+    text = [f"S&P 500만 들고 있었다면 수익률은 더 높았지만, 가장 나빴을 때 {p('sp500_krw', 'mdd', 0)}를 잃었습니다. 이 규칙의 목적은 최고 수익이 아니라 크게 잃지 않고 계속 투자하는 것입니다.",
+            "한국을 빼고 미국 주식만 담아도 수익률은 비슷했고 손실은 더 작았습니다. 한국 주식은 수익을 높이려는 것이 아니라 한 나라에 몰지 않으려고 넣습니다."]
+    items = [("sec-record", "규칙의 성적"), ("sec-drawdown", "한국 주식만 보면"), ("sec-signals", "통한 신호, 안 통한 신호"), ("sec-live", "공개한 뒤의 성과")]
+    return render.tidy_text(render._env().get_template("performance.html.j2").render(
+        d=d, title=f"1996년부터 연 {p('tilt', 'cagr')}, 가장 크게 잃은 때 {p('tilt', 'mdd', 0)}", desc=dd_text(d, now), page_url=SITE_URL + "performance.html",
+        signals=signals(bt), record=record(bt), record_text=text, kr_text=kr, live_text=live, span=f"{bt['span'][0][:4]}년 이후", chart=chart,
+        **_shell("performance", items, has, d["generated"])))
 
 
-def check(page: str) -> list[str]:
-    out = [f"missing #{i}" for i in REQUIRED if f'id="{i}"' not in page]
+def check(page: str, kind: str = "index") -> list[str]:
+    out = [f"missing #{i}" for i in ["site-header", "report-head", *REQUIRED[kind], "site-footer"] if f'id="{i}"' not in page]
     if "{{" in page or "Traceback" in page or ">None<" in page or "nan%" in page:
         out.append("internal text on page")
     if render.shell_dom.skeleton(page) != render.shell_skeleton():

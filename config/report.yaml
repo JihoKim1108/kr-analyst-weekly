@@ -6,6 +6,9 @@ models:
   critic: claude-sonnet-5-5 # 환경변수 CRITIC_MODEL 이 우선
 max_tokens: 4000
 
+# false: 보고서는 사실만 전한다(섹터 의견·반증 조건·지난주 판단 점검 없음). 비중은 decide가 규칙으로 정한다. 2027-W01부터 적용.
+opinion: false
+
 # 섹션별 글자 수 상한(공백 포함, 각주 제외). verify가 검사한다.
 length_limits:
   review: 1200

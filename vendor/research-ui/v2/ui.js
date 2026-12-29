@@ -137,6 +137,41 @@
     Object.keys(byId).forEach(function (id) { var el = document.getElementById(id); if (el) io.observe(el); });
   }
 
+  // ── 이동 바: 지금 탭을 보이게 하고, 목차 버튼에 읽고 있는 곳의 이름을 적는다 ─
+  function initBar() {
+    var bar = document.querySelector(".ru-bar");
+    if (!bar) return;
+    var tabs = bar.querySelector(".ru-tabs"), jump = bar.querySelector(".ru-jump");
+    if (tabs) {
+      var more = function () { if (tabs.scrollWidth - tabs.clientWidth - tabs.scrollLeft > 8) tabs.setAttribute("data-more", ""); else tabs.removeAttribute("data-more"); };
+      var cur = tabs.querySelector("[aria-current]");
+      if (cur && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = cur.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - cur.offsetWidth) / 2;
+      more(); tabs.addEventListener("scroll", more, { passive: true }); window.addEventListener("resize", more);
+    }
+    if (!jump) return;
+    var now = jump.querySelector(".ru-jump-now"), sum = jump.querySelector("summary");
+    var items = Array.prototype.map.call(jump.querySelectorAll("a[href^='#']"), function (a) { return { a: a, el: document.getElementById(a.getAttribute("href").slice(1)) }; })
+      .filter(function (x) { return x.el; });
+    var last = null, wait = false;
+    function mark() {
+      wait = false;
+      var line = bar.getBoundingClientRect().bottom + 40, hit = null;
+      items.forEach(function (x) { if (x.el.getBoundingClientRect().top <= line) hit = x; });
+      if (hit && window.innerHeight + window.scrollY >= root.scrollHeight - 4) hit = items[items.length - 1];
+      if (hit === last && now.textContent) return;
+      last = hit;
+      items.forEach(function (x) { if (x === hit) x.a.setAttribute("aria-current", "true"); else x.a.removeAttribute("aria-current"); });
+      now.textContent = hit ? hit.a.textContent : "목차";
+      sum.setAttribute("aria-label", hit ? "목차, 지금 " + hit.a.textContent : "목차");
+    }
+    mark();
+    window.addEventListener("scroll", function () { if (!wait) { wait = true; window.requestAnimationFrame(mark); } }, { passive: true });
+    window.addEventListener("resize", mark);
+    jump.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("ol a")) jump.removeAttribute("open"); });
+    document.addEventListener("click", function (e) { if (jump.open && !jump.contains(e.target)) jump.removeAttribute("open"); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && jump.open) { jump.removeAttribute("open"); sum.focus(); } });
+  }
+
   // ── header: hairline once the page scrolls ─────────────
   function initHeader() {
     var hd = document.querySelector(".ru-site");
@@ -299,6 +334,7 @@
     initActions();
     initLatest();
     initSubnav();
+    initBar();
     initHeader();
     initPhoneRows();
     openWide();

@@ -12,7 +12,7 @@ from kraw import hold, main, render, thesis, verify, writer
 from kraw.factsheet import Fact, FactSheet
 from kraw.sources import Http
 
-CFG = yaml.safe_load((main.ROOT / "config/report.yaml").read_text(encoding="utf-8"))
+CFG = {**yaml.safe_load((main.ROOT / "config/report.yaml").read_text(encoding="utf-8")), "opinion": True}    # 의견을 쓰던 회차의 검사
 RS = {"claim": "a", "fact_label": "바스켓 상대수익률", "op": ">", "threshold": 0}
 PB = {"claim": "b", "fact_label": "섹터 PBR", "op": "<", "threshold": 1.6}
 EX = {"claim": "c", "fact_label": "메모리 수출 증가율", "op": "<", "threshold": 0}

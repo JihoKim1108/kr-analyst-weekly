@@ -82,6 +82,41 @@ def test_page_handles_the_opposite_case():
     d = decide.read(main.REPORTS)
     d = {**d, "gap": {k: 3.0 for k in d["gap"]}, "target": d["base"], "flip": {"gap": 3.0, "move": -3.2, "below": False},
          "r12": {"kr": 1.0, "us": 9.0}, "kr_share": 20, "contra": None}
-    page = decision_page.build(d, W52, CFG, False, None)
+    page = decision_page.build(d, W52, ("index", "report", "performance", "history"), None)
     assert "원래 몫대로" in page and "내리면" in page and 'id="sec-contra"' not in page and decision_page.check(page) == []
     assert FactSheet.load(W52 / "factsheet.json").week == "2026-W52"
+
+
+def test_pages_link_to_each_other_and_anchors_exist(tmp_path):
+    render.build_site(main.REPORTS, tmp_path, None, CFG)
+    import re
+    pages = {p.name: p.read_text(encoding="utf-8") for p in tmp_path.glob("*.html")}
+    assert set(pages) == {"index.html", "report.html", "performance.html", "history.html"}
+    assert decision_page.check(pages["performance.html"], "performance") == []
+    for name, page in pages.items():
+        nav = page.split('class="ru-bar"')[1].split("</nav>")[0]
+        assert nav.count('aria-current="page"') == 1, name
+        for href in re.findall(r'href="((?:[a-z]+\.html)?(?:\?[^"#]*)?#?[a-z-]*)"', page.split("<main")[1]) + re.findall(r'href="([^"]+)"', nav):
+            f, _, i = href.partition("#")
+            f = f.partition("?")[0] or name
+            assert f in pages and (not i or f'id="{i}"' in pages[f]), (name, href)
+    assert "계산값" in pages["index.html"] and "손실 중" in pages["index.html"]
+
+
+def test_facts_only_report_shows_no_leftover_stance():
+    from kraw import brief
+    ch = brief.changes(FactSheet.load(W52 / "factsheet.json"), W52, "", "반도체", render.num)
+    assert ch and not any("시각" in c["label"] for c in ch)
+
+
+def test_facts_only_report_rejects_opinions():
+    from kraw.verify import opinion_issues
+    assert opinion_issues("반도체 시각은 중립이다.") and opinion_issues("이 판단을 거둔다.") and not opinion_issues("코스피는 1.9% 올랐다.")
+
+
+def test_explorer_keeps_the_last_value(tmp_path):
+    from kraw.compute import keep_last
+    p = tmp_path / "e.json"
+    keep_last({"start": "2016-01", "n": 2, "series": [{"id": "a", "v": [1, 2], "note": "", "err": None}]}, p)
+    e = keep_last({"start": "2016-01", "n": 3, "series": [{"id": "a", "v": None, "note": "월평균", "err": "빈 응답"}]}, p)
+    assert e["series"][0]["v"] == [1, 2, None] and "지난 값" in e["series"][0]["note"]

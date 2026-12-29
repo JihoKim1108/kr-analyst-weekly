@@ -135,6 +135,8 @@ def parse_issues(text: str) -> list[dict]:
 def write_report(fs: FactSheet, cfg: dict, sectors_cfg: dict, writer, critic) -> WriteResult:
     res = WriteResult()
     facts = "# Fact Sheet (이번 주, {} 기준)\n{}".format(fs.data_date, fs.for_prompt())
+    if not cfg.get("opinion", True):
+        return _write_facts(res, fs, cfg, sectors_cfg, writer, critic, facts)
     sys_w = [_prompt("analyst_system"), facts]
     sys_c = [_prompt("critic"), facts]
     plan = [("review", _prompt("section_review")), ("macro", _prompt("section_macro")), ("sector", _prompt("section_sector"))]
@@ -154,6 +156,21 @@ def write_report(fs: FactSheet, cfg: dict, sectors_cfg: dict, writer, critic) ->
     instr = _prompt("section_summary") + _rules_note(res.thesis, fs) + "\n\n# 다른 섹션 본문\n" + body
     res.sections = {"summary": _write_one("summary", instr, fs, cfg, writer, critic, sys_w, sys_c, res), **res.sections}
     insert_rules(res, fs)
+    return res
+
+
+def _write_facts(res: WriteResult, fs: FactSheet, cfg: dict, sectors_cfg: dict, writer, critic, facts: str) -> WriteResult:
+    """사실만 전하는 보고서: 섹터 의견, 반증 조건, 지난주 판단 점검이 없다."""
+    extra = _prompt("facts_only")
+    sys_w = [_prompt("analyst_system") + "\n\n" + extra, facts]
+    sys_c = [_prompt("critic") + "\n\nmissing_falsifier는 찾지 않는다. 이 보고서는 의견을 내지 않는다. 우호·중립·비우호 같은 의견이나 비중 제안이 있으면 unsupported_claim으로 적는다.", facts]
+    plan = [("macro", _prompt("section_macro")), ("sector", _prompt("section_sector"))]
+    plan += [(f"deep:{d['key']}", _prompt("section_deep_facts", sector_name=d["name"])) for d in sectors_cfg["deep"]]
+    plan.append(("risk", _prompt("section_risk")))
+    for key, instr in plan:
+        res.sections[key] = _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res)
+    instr = _prompt("section_summary_facts") + "\n\n# 다른 섹션 본문\n" + "\n\n".join(res.sections.values())
+    res.sections = {"summary": _write_one("summary", instr, fs, cfg, writer, critic, sys_w, sys_c, res), **res.sections}
     return res
 
 
@@ -201,7 +218,7 @@ def _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res: WriteResu
             fs.extras["thesis"] = th
         used = sum(len(NEC_RE.findall(x)) for x in res.sections.values())
         c = check_section(key, text, fs, cfg, nec_used=used)
-        if deep and not th:
+        if deep and not th and cfg.get("opinion", True):
             c.issues.append({"type": "missing_thesis", "sentence": "", "detail": "조건 JSON 블록이 없거나 형식이 틀림"})
         return c
 
@@ -234,7 +251,7 @@ def _write_one(key, instr, fs, cfg, writer, critic, sys_w, sys_c, res: WriteResu
                     res.log.append(f"{key}: 신호가 되지 못하는 조건 교체 — " + "; ".join(x for _, lg in fixed for x in lg))
                     chk = check()
             if any(i["type"] == "missing_basis" for i in chk.issues) and (para := basis_paragraph(fs)):
-                text = insert_before(text, "### 매크로 연결", para)
+                text = insert_before(text, "### 매크로 연결" if cfg.get("opinion", True) else "### 다른 지표와의 관계", para)
                 res.replaced.append({"section": key, "type": "missing_basis", "detail": "밸류에이션 근거 문단 추가",
                                      "replacement": para})
                 res.log.append(f"{key}: 밸류에이션 근거(D03·D07) 누락 → 코드 문단 추가")

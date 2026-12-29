@@ -268,12 +268,22 @@ def insert_required(text: str, line: str) -> str:
     return "\n".join(out) if done else text.rstrip() + "\n\n[관찰] " + line
 
 
+OPINION_RE = re.compile(r"비우호|우호|중립|비중\s*(?:확대|축소|유지)|반증\s*조건|(?:판단|시각)을\s*(?:바꾼|거둔|거두|유지한|유지하)")
+
+
+def opinion_issues(text: str) -> list[dict]:
+    """사실만 전하는 보고서에 의견이 섞이면 다시 쓰게 한다."""
+    return [{"type": "opinion", "sentence": s, "detail": "의견·비중·판단 조건은 쓰지 않는다(사실만)"} for s in sentences(text) if OPINION_RE.search(s)]
+
+
 def check_section(name: str, text: str, fs: FactSheet, cfg: dict, nec_used: int = 0) -> SectionCheck:
     res = SectionCheck(name)
     res.issues += big_picture_issues(name, text, fs)
     res.issues += nec_suff_issues(text, nec_used)
-    if name.startswith("deep"):
+    if name.startswith("deep") and cfg.get("opinion", True):
         res.issues += reach.group_issues(fs.extras.get("thesis") or [], fs)
+    if not cfg.get("opinion", True):
+        res.issues += opinion_issues(text)
     res.issues += internal_issues(text)
     prev = name == "review"
     res.issues += thesis.logic_issues(text, fs.extras.get("prev_thesis" if prev else "thesis") or [], fs, sentences, prev=prev)

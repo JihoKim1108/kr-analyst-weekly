@@ -53,7 +53,7 @@ def test_every_paragraph_survives_folding(page):
 
 
 def test_conditions_live_in_one_table(page):
-    assert page.count("<th>반증 조건</th>") == 1
+    assert page.count("<th>조건</th>") == 1
     rows = page[page.index('id="sec-review"'):page.index('id="sec-macro"')]
     assert rows.count('data-label="조건까지"') == 3 and "0% 미만" in rows
 
@@ -78,12 +78,14 @@ def test_heatmap_phone_view_shows_ends(page):
     assert 'ru-opt' in rows[0]
 
 
-def test_nav_has_at_most_six_items(page):
-    assert page.split('class="ru-subnav"')[1].split("</nav>")[0].count("<li>") <= 6
+def test_bar_links_point_at_sections_on_the_page(page):
+    nav = page.split('class="ru-bar"')[1].split("</nav>")[0]
+    ids = re.findall(r'href="#([^"]+)"', nav)
+    assert nav.count('aria-current="page"') == 1 and len(ids) >= 5 and all(f'id="{i}"' in page for i in ids)
 
 
 def test_explorer_moved_to_its_own_page(page):
-    assert 'id="macro-data"' not in page and 'href="explore.html"' in page and 'id="chart-explore"' in page
+    assert 'id="macro-data"' not in page and 'href="explore.html"' in page
     ex = render.explorer_page(EXP, CFG)
     assert render.check_explorer(ex) == [] and 'replace("-","−")' in ex
 

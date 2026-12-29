@@ -29,7 +29,7 @@ def changes(fs: FactSheet, week_dir: Path, stance: str, name: str, num) -> list[
     """직전 회차와 달라진 점. 첫 줄은 언제나 시각이고, 나머지는 값이 있을 때만."""
     out, prev = [], previous(week_dir)
     was = stance_of(prev)
-    if was:
+    if was and stance:
         out.append({"label": f"{name} 시각", "text": f"{was} → {stance}" if was != stance else f"{stance} 그대로", "cls": ""})
     ts = [f for f in fs.facts if f.id.startswith("T")]
     if ts:

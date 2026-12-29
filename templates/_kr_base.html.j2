@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · 한국 증시 · 투자 노트</title>
+<meta name="description" content="{{ desc }}">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:site_name" content="투자 노트">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ desc }}">
+<meta property="og:url" content="{{ page_url }}">
+{{ ru_head|safe }}
+<link rel="stylesheet" href="static/site.css">
+<script src="static/chart-tip.js" defer></script>
+</head>
+<body class="kd">
+{{ ru_header|safe }}
+{{ bar|safe }}
+<main id="main" class="ru-wrap">
+{% block content %}{% endblock %}
+</main>
+{{ ru_footer|safe }}
+</body>
+</html>

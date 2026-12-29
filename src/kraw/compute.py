@@ -4,6 +4,7 @@ ID 접두어: M(매크로) S(섹터 스캔) D(심층) T(지난주 판단 점검)
 """
 from __future__ import annotations
 
+import json
 import operator
 from dataclasses import dataclass, field
 from datetime import date
@@ -169,6 +170,20 @@ def explorer_json(inp: Inputs, monthly: dict, err: dict) -> dict:
                         s=SRC_NAME[c["source"]] if c["source"] != "derived" else "ECOS·관세청 가공", q=c.get("cycle") == "Q",
                         note=_note(c, agg), v=vals, err=err.get(c["id"])))
     return {"start": str(start), "n": n, "cats": cats, "series": out}
+
+
+def keep_last(explorer: dict, path) -> dict:
+    """새로 받지 못한 지표는 지난번에 받은 값으로 메우고 그렇게 적는다. 다 메운 결과를 다음을 위해 저장한다."""
+    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    by = {s["id"]: s for s in old.get("series", [])} if old.get("start") == explorer["start"] else {}
+    for s in explorer["series"]:
+        o = by.get(s["id"])
+        if not (s.get("v") and any(x is not None for x in s["v"])) and o and o.get("v"):
+            s["v"] = (o["v"] + [None] * explorer["n"])[: explorer["n"]]
+            s["note"], s["err"] = " · ".join(x for x in (s["note"], "이번에 새로 받지 못해 지난 값") if x), None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"start": explorer["start"], "series": [{"id": s["id"], "v": s["v"]} for s in explorer["series"]]}, ensure_ascii=False), encoding="utf-8")
+    return explorer
 
 
 def _note(c: dict, agg: str) -> str:

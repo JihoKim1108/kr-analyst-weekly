@@ -4,7 +4,9 @@
 
 원칙은 하나다. **숫자는 코드가 만들고, 해석은 LLM이 쓴다.** LLM은 코드가 만든 Fact Sheet(번호 붙은 사실 목록)만 근거로 쓰고, 모든 주장에 사실 ID를 단다. 코드는 본문의 숫자를 Fact Sheet와 대조해 검증하고, 별도 비평 패스가 논리를 검토한다.
 
-첫 화면(`index.html`)은 **이번 달 비중**이다. 한국 주식, 미국 주식, 국고채, 금, 현금을 얼마씩 담을지 코드가 규칙으로 정하고, AI는 반대 의견만 쓴다. 주간 보고서는 `report.html`에 있다.
+첫 화면(`index.html`)은 **이번 달 비중**이다. 한국 주식, 미국 주식, 국고채, 금, 현금을 얼마씩 담을지 코드가 규칙으로 정하고, AI는 반대 의견만 쓴다. 페이지는 다섯 개이고 위쪽 이동 바(`render.bar`, 공통 디자인 `.ru-bar`)로 오간다: `index.html` 이번 달 비중, `report.html` 주간 보고서, `explore.html` 경제지표, `performance.html` 성과와 검증, `history.html` 지난 기록.
+
+**2027-W01부터 주간 보고서는 의견 없이 사실만 전한다**(`config/report.yaml`의 `opinion: false`, `prompts/facts_only.md`). 섹터 시각, 반증 조건, 지난주 판단 점검은 그 전 회차에만 있다. 아래 "보고서 구성" 표의 섹터 시각과 반증 조건도 그 전 회차 설명이다.
 
 - 규칙과 합격 기준: [docs/decision/PREREGISTRATION.md](docs/decision/PREREGISTRATION.md)(결과를 보기 전에 작성), 결과: [docs/decision/BACKTEST.md](docs/decision/BACKTEST.md)
 - 계산: `src/kraw/decide.py`(비중), `decide_backtest.py`(검증), `longrun.py`(장기 자료), `decision_page.py`(화면)

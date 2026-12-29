@@ -45,10 +45,13 @@ def stub(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _reset_host_breaker():
+def _reset_host_breaker(monkeypatch, tmp_path):
     """호스트 차단 표시(Http.down)가 테스트 사이에 남지 않게 한다."""
     from kraw.sources import Http
 
+    from kraw import main
+
+    monkeypatch.setattr(main, "EXPLORER", tmp_path / "explorer.json")     # 레포의 지난 값 파일을 건드리지 않는다
     Http.reset()
     yield
     Http.reset()

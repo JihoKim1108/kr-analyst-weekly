@@ -1,0 +1,53 @@
+{
+ "ok": true,
+ "numbers_checked": 124,
+ "numbers_ok": 124,
+ "unknown_ids": 0,
+ "forbidden": 0,
+ "timing": 0,
+ "internal": 0,
+ "logic": 0,
+ "style": 0,
+ "sections": {
+  "macro": {
+   "ok": true,
+   "issues": [],
+   "numbers": "50/50"
+  },
+  "sector": {
+   "ok": true,
+   "issues": [],
+   "numbers": "8/8"
+  },
+  "deep:semis": {
+   "ok": true,
+   "issues": [],
+   "numbers": "41/41"
+  },
+  "risk": {
+   "ok": true,
+   "issues": [],
+   "numbers": "23/23"
+  },
+  "summary": {
+   "ok": true,
+   "issues": [],
+   "numbers": "2/2"
+  }
+ },
+ "critic_applied": 12,
+ "replaced": [
+  {
+   "section": "macro",
+   "type": "timing",
+   "detail": "날짜 2027-11-26가 인용한 Fact의 발표·결정일/관측일(2026-11-26, 2026-12-30)과 맞지 않음",
+   "replacement": "[관찰] 기준금리 3.25%(기준 2026-12-30, 결정 2026-11-26)다[M01]."
+  },
+  {
+   "section": "sector",
+   "type": "unsupported_number",
+   "detail": "숫자 -0.4에 Fact ID 없음",
+   "replacement": "(삭제)"
+  }
+ ]
+}
